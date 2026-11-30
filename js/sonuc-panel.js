@@ -5,7 +5,7 @@
 // İzin verir: cevabı elle düzeltme, öğrenciyi elle seçme, kitapçığı değiştirme, sonucu silme.
 
 import { sinavSonuclari, sonucKaydet, sonucSil } from './db.js';
-import { puanla, ozetiGuncelle } from './puanlama.js';
+import { puanla, ozetiGuncelle, yanlisOrani, yanlisKuraliYazisi } from './puanlama.js';
 import { FORM } from './layout.js';
 import { kacis, pencere, bildirim, puanYaz } from './ui.js';
 
@@ -81,6 +81,7 @@ export async function sonucPaneli(kap, { sinav, kayit, ogrenciler, mod, olaylar 
           <span class="sayi bos">– ${p.bos} boş</span>
           ${p.coklu ? `<span class="sayi coklu">⧉ ${p.coklu} çift işaret</span>` : ''}
         </div>
+        ${yanlisOrani(sinav).oran ? `<p class="net-satir">Net <b>${puanYaz(p.net)}</b>${p.ceza ? ` · yanlışlar ${puanYaz(p.ceza)} puan götürdü` : ''} <span class="muted small">(${kacis(yanlisKuraliYazisi(sinav))})</span></p>` : ''}
       </div>
       ${kitapcikHtml}
 

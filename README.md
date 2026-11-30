@@ -63,6 +63,10 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 - Aynı dosyayı tekrar aktarmak listeyi bozmaz: yeni numaralar eklenir, var olanların adı güncellenir.
 - Eski Excel biçimi (.xls) okunamaz; Excel'de "Farklı Kaydet → .xlsx" yapın.
 - Öğrenciye dokununca düzenleme penceresi açılır (numara, ad, soyad değiştirme veya silme).
+- **📷 Listeyi fotoğraftan oku:** basılı sınıf listesinin (ör. e-Okul çıktısı) fotoğrafı çekilir ya da galeriden seçilir.
+  Yazı tanıma (Tesseract, Türkçe, internetsiz) her satırdan okul no, ad ve soyadı çıkarır; sıra no, TC kimlik no,
+  cinsiyet sütunu ve başlıklar atlanır. Sonuç **düzenlenebilir bir tabloda** gösterilir: satırlar düzeltilir, silinir
+  ya da eklenir, sonra aktarılır. Yazı tanıma hata yapabilir; aktarmadan önce mutlaka kontrol edin.
 
 Örnek dosyalar: `ornekler/ornek-8A.xlsx` (düzgün liste), `ornekler/ornek-8B.csv` (bilerek 3 hatalı satır içerir).
 
@@ -76,6 +80,15 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 - Soru sayısı anahtardaki son numaradır (20'den az olabilir; kâğıttaki fazla sorular dikkate alınmaz).
 - Her soru varsayılan 1 puan. "Her soru [5] → Hepsine uygula" ile hepsi birden, "Soru soru puan ver" ile tek tek değiştirilir.
 - İsteğe bağlı A ve B kitapçığı için iki ayrı anahtar. Puanlar soru numarasına göredir (iki kitapçıkta aynı).
+- **Anahtarı hızlı yükleme** (her anahtar kutusunun altında):
+  - **📷 Fotoğraftan:** basılı ya da elle yazılmış anahtarın fotoğrafı (kamera veya galeri). "1-A", "1. A", "1) A",
+    iki sütunlu listeler ve "üstte numaralar, altta harfler" tabloları tanınır. Okunan ham yazı da gösterilir.
+  - **📄 Dosyadan:** .txt, .csv ya da .xlsx dosyası.
+  - **📋 Yapıştır:** kopyalanmış yazı (ör. WhatsApp'tan gelen anahtar).
+  Yüklenen anahtar hemen kontrol tablosunda görünür; eksik/hatalı sorular uyarı olarak çıkar.
+- **Yanlış cevaplar** (3 seçenek): yanlışlar bir şey değiştirmesin · "kaç yanlış kaç doğruyu götürür" öğretmen seçsin ·
+  ulusal sınav kuralı (LGS: 3 yanlış 1 doğruyu götürür, net = doğru − yanlış ÷ 3; boşlar etkilemez). Yanlış götüren
+  kurallarda çift işaret de yanlış sayılır ve puan 0'ın altına inmez. Sonuç panelinde ve raporda **net** gösterilir.
 
 ## Kâğıtları okutma ve puanlama
 

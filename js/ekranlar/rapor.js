@@ -2,6 +2,7 @@
 import { sinavGetir, sinifGetir, ogrencileriGetir, sinavSonuclari } from '../db.js';
 import { raporHesapla, raporExcel, dosyaAdi } from '../rapor.js';
 import { FORM } from '../layout.js';
+import { yanlisKuraliYazisi } from '../puanlama.js';
 import { kacis, puanYaz, tarihYaz, dosyaIndir, dosyaPaylas, bildirim, oku, yaz } from '../ui.js';
 
 const yuzdeYaz = (y) => (y == null ? '–' : `%${puanYaz(y)}`);
@@ -64,11 +65,11 @@ export default {
         </div>
         <div class="tablo-kap tablo-genis">
           <table class="tablo rapor-tablo">
-            <thead><tr><th>No</th><th>Ad Soyad</th>${sinav.kitapcikli ? '<th>Kit.</th>' : ''}<th class="sag">D</th><th class="sag">Y</th><th class="sag">B</th>${ciftVar ? '<th class="sag">Ç</th>' : ''}<th class="sag">Puan</th><th class="sag">%</th></tr></thead>
+            <thead><tr><th>No</th><th>Ad Soyad</th>${sinav.kitapcikli ? '<th>Kit.</th>' : ''}<th class="sag">D</th><th class="sag">Y</th><th class="sag">B</th>${ciftVar ? '<th class="sag">Ç</th>' : ''}${ozet.netVar ? '<th class="sag">Net</th>' : ''}<th class="sag">Puan</th><th class="sag">%</th></tr></thead>
             <tbody id="ogrenciGovde"></tbody>
           </table>
         </div>
-        <p class="muted small">D: doğru · Y: yanlış · B: boş${ciftVar ? ' · Ç: çift işaret' : ''}. Bir satıra dokunarak kâğıdı açabilirsiniz.</p>
+        <p class="muted small">D: doğru · Y: yanlış · B: boş${ciftVar ? ' · Ç: çift işaret' : ''}${ozet.netVar ? ` · ${kacis(yanlisKuraliYazisi(sinav))}` : ''}. Bir satıra dokunarak kâğıdı açabilirsiniz.</p>
       </div>
 
       <div class="card">
@@ -93,7 +94,7 @@ export default {
       $('#ogrenciGovde').innerHTML = liste.map((r) => `
         <tr data-id="${r.sonucId}" tabindex="0">
           <td>${kacis(r.no)}</td><td>${kacis(r.ad)} ${kacis(r.soyad)}</td>${sinav.kitapcikli ? `<td>${r.kitapcik}</td>` : ''}
-          <td class="sag">${r.dogru}</td><td class="sag">${r.yanlis}</td><td class="sag">${r.bos}</td>${ciftVar ? `<td class="sag">${r.coklu}</td>` : ''}
+          <td class="sag">${r.dogru}</td><td class="sag">${r.yanlis}</td><td class="sag">${r.bos}</td>${ciftVar ? `<td class="sag">${r.coklu}</td>` : ''}${ozet.netVar ? `<td class="sag">${puanYaz(r.net)}</td>` : ''}
           <td class="sag"><b>${puanYaz(r.puan)}</b></td><td class="sag">${puanYaz(r.yuzde)}</td>
         </tr>`).join('');
       $('#siralama').querySelectorAll('button').forEach((b) => b.classList.toggle('secili', b.dataset.s === siralama));

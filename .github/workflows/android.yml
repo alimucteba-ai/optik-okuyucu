@@ -24,11 +24,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # APK her derlemede AYNI anahtarla imzalanır; böylece yeni sürüm telefondaki eskisinin üzerine
+      # (veriler silinmeden) kurulur. Anahtar depoda DEĞİL, deponun gizli ayarlarında (Settings → Secrets) durur:
+      #   OPTIK_IMZA_P12   : PKCS12 anahtar dosyasının base64 hâli
+      #   OPTIK_IMZA_SIFRE : anahtarın şifresi
+      - name: İmza anahtarını hazırla
+        env:
+          IMZA_P12: ${{ secrets.OPTIK_IMZA_P12 }}
+        run: |
+          if [ -z "$IMZA_P12" ]; then
+            echo "::warning::OPTIK_IMZA_P12 gizli ayarı yok: APK geçici anahtarla imzalanacak ve telefondaki eski sürümün üzerine kurulamayacak."
+            exit 0
+          fi
+          mkdir -p imza
+          printf '%s' "$IMZA_P12" | base64 -d > imza/optik-deneme.p12
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: APK derle
+        env:
+          OPTIK_IMZA_SIFRE: ${{ secrets.OPTIK_IMZA_SIFRE }}
         run: gradle --no-daemon assembleDebug
 
       - name: APK'ya ad ver
@@ -44,10 +61,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ETIKET="apk-${GITHUB_RUN_NUMBER}"
+          ETIKET="v1.1.${GITHUB_RUN_NUMBER}"
           gh release create "$ETIKET" OptikOkuyucu.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Optik Okuyucu (derleme ${GITHUB_RUN_NUMBER})" \
+            --title "Optik Okuyucu 1.1.${GITHUB_RUN_NUMBER}" \
             --notes "Telefona kurmak için OptikOkuyucu.apk dosyasını indirip açın. İlk kurulumda 'Bilinmeyen kaynaklardan yükleme' izni istenebilir." \
             --latest

@@ -5,6 +5,7 @@ import {
 } from '../db.js';
 import { dosyaSatirlari, ogrencileriCoz, noDuzelt } from '../import.js';
 import { kacis, pencere, bildirim } from '../ui.js';
+import { yaziOku, ogrenciSatirlariCikar, gorselSec, ilerlemePenceresi, KARAKTERLER } from '../ocr.js';
 
 export default {
   baslik: 'Sınıf',
@@ -36,8 +37,10 @@ export default {
           <button class="btn" id="ekleBtn">➕ Elle ekle</button>
           <button class="btn btn-secondary" id="aktarBtn">📥 Dosyadan aktar</button>
         </div>
+        <button class="btn btn-secondary" id="fotoAktarBtn">📷 Listeyi fotoğraftan oku</button>
         <input type="file" id="dosya" accept=".xlsx,.csv,.txt,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-        <p class="muted small">Excel (.xlsx) veya CSV dosyasında <b>Okul No</b>, <b>Ad</b>, <b>Soyad</b> sütunları olmalı. 4 haneden kısa numaraların başına sıfır eklenir (58 → 0058).</p>
+        <p class="muted small">Excel (.xlsx) veya CSV dosyasında <b>Okul No</b>, <b>Ad</b>, <b>Soyad</b> sütunları olmalı. 4 haneden kısa numaraların başına sıfır eklenir (58 → 0058).
+        Basılı bir sınıf listesinin fotoğrafını da okutabilirsiniz; okunanları aktarmadan önce kontrol edip düzeltebilirsiniz.</p>
       </div>
 
       ${ogrenciler.length ? `
@@ -124,6 +127,93 @@ export default {
     // ----- Dosyadan aktar -----
     const dosyaInput = icerik.querySelector('#dosya');
     icerik.querySelector('#aktarBtn').addEventListener('click', () => dosyaInput.click());
+
+    // ----- Fotoğraftan liste okuma -----
+    icerik.querySelector('#fotoAktarBtn').addEventListener('click', async () => {
+      const dosya = await gorselSec('Sınıf listesinin fotoğrafı');
+      if (!dosya) return;
+      const ip = ilerlemePenceresi('Sınıf listesi okunuyor');
+      let okunan;
+      try {
+        okunan = await yaziOku(dosya, (o, m) => ip.guncelle(o, m), { karakterler: KARAKTERLER.liste });
+      } catch (e) {
+        console.error(e);
+        ip.kapat();
+        pencere(`<div class="pencere-ic"><h2>Okunamadı</h2><p>${kacis(e.message)}</p><button class="btn" data-kapat>Tamam</button></div>`);
+        return;
+      }
+      ip.kapat();
+      fotoOnizleme(ogrenciSatirlariCikar(okunan.satirlar), okunan.metin, dosya);
+    });
+
+    const fotoOnizleme = (satirlar, hamMetin, dosya) => {
+      const satirHtml = (o = { no: '', ad: '', soyad: '' }) => `
+        <tr>
+          <td><input class="t-no" inputmode="numeric" maxlength="6" value="${kacis(o.no)}" aria-label="Okul no"></td>
+          <td><input class="t-ad" value="${kacis(o.ad)}" aria-label="Ad"></td>
+          <td><input class="t-soyad" value="${kacis(o.soyad)}" aria-label="Soyad"></td>
+          <td><button type="button" class="satir-sil" aria-label="Satırı sil">✕</button></td>
+        </tr>`;
+      const gorselUrl = URL.createObjectURL(dosya);
+      const { el, kapat } = pencere(`
+        <div class="pencere-ic pencere-genis">
+          <h2>Fotoğraftan okunan liste</h2>
+          ${satirlar.length
+            ? `<p><b>${satirlar.length} satır</b> okundu. Yazı tanıma hata yapabilir: numara ve isimleri fotoğrafla karşılaştırıp düzeltin, gereksiz satırları ✕ ile silin.</p>`
+            : '<p><b>Fotoğrafta öğrenci satırı bulunamadı.</b> Daha yakından, düz ve iyi ışıkta çekmeyi deneyin ya da aşağıya elle ekleyin.</p>'}
+          <details class="ham-metin"><summary>Fotoğrafı ve okunan yazıyı göster</summary>
+            <img src="${gorselUrl}" alt="Okutulan liste" class="okunan-gorsel"><pre>${kacis(hamMetin.trim())}</pre></details>
+          <div class="tablo-kap">
+            <table class="tablo duzenle-tablo">
+              <thead><tr><th>Okul No</th><th>Ad</th><th>Soyad</th><th></th></tr></thead>
+              <tbody>${satirlar.map(satirHtml).join('')}</tbody>
+            </table>
+          </div>
+          <button type="button" class="metin-btn" id="satirEkle">➕ Satır ekle</button>
+          <ul class="hata-liste" id="tHatalar" hidden></ul>
+          <div class="iki-dugme">
+            <button class="btn" id="tAktar">Aktar</button>
+            <button class="btn btn-secondary" data-kapat>Vazgeç</button>
+          </div>
+        </div>`);
+      el.addEventListener('close', () => URL.revokeObjectURL(gorselUrl));
+      const govde = el.querySelector('tbody');
+      const sayac = () => { el.querySelector('#tAktar').textContent = `Aktar (${govde.rows.length})`; };
+      sayac();
+      govde.addEventListener('click', (e) => {
+        if (e.target.closest('.satir-sil')) { e.target.closest('tr').remove(); sayac(); }
+      });
+      el.querySelector('#satirEkle').addEventListener('click', () => {
+        govde.insertAdjacentHTML('beforeend', satirHtml());
+        govde.lastElementChild.querySelector('input').focus();
+        sayac();
+      });
+      el.querySelector('#tAktar').addEventListener('click', async () => {
+        const hatalar = [];
+        const liste = [];
+        const gorulen = new Map();
+        [...govde.rows].forEach((tr, i) => {
+          tr.classList.remove('hatali');
+          const n = noDuzelt(tr.querySelector('.t-no').value);
+          const ad = tr.querySelector('.t-ad').value.trim().replace(/\s+/g, ' ');
+          const soyad = tr.querySelector('.t-soyad').value.trim().replace(/\s+/g, ' ');
+          let hata = n.hata ?? (!ad ? 'ad boş' : null);
+          if (!hata && gorulen.has(n.no)) hata = `${n.no} numarası ${gorulen.get(n.no)}. satırda da var`;
+          if (hata) { hatalar.push(`${i + 1}. satır: ${hata}`); tr.classList.add('hatali'); return; }
+          gorulen.set(n.no, i + 1);
+          liste.push({ no: n.no, ad, soyad });
+        });
+        const hl = el.querySelector('#tHatalar');
+        hl.hidden = !hatalar.length;
+        hl.innerHTML = hatalar.map((h) => `<li>${kacis(h)}</li>`).join('');
+        if (hatalar.length) return;
+        if (!liste.length) { bildirim('Aktarılacak öğrenci yok.', 'hata'); return; }
+        const s = await ogrencileriAktar(sinifId, liste);
+        kapat();
+        bildirim(`${s.eklenen} öğrenci eklendi${s.guncellenen ? `, ${s.guncellenen} güncellendi` : ''}.`);
+        yenidenCiz();
+      });
+    };
     dosyaInput.addEventListener('change', async () => {
       const dosya = dosyaInput.files[0];
       dosyaInput.value = '';

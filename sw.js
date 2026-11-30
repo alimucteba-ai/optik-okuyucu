@@ -1,6 +1,6 @@
 // Service worker: uygulamanın internetsiz çalışmasını sağlar.
 // Yeni bir sürüm yayınladığınızda SURUM değerini bir artırın.
-const SURUM = 'v8';
+const SURUM = 'v9';
 const ONBELLEK = `optik-${SURUM}`;
 
 const KABUK = [
@@ -37,6 +37,13 @@ const KABUK = [
   'js/yedek.js',
   'js/okuyucu.js',
   'vendor/opencv.js',
+  // Yazı tanıma (fotoğraftan cevap anahtarı ve sınıf listesi). SIMD'siz eski cihaz çekirdeği
+  // (tesseract-core-lstm.wasm.js) yalnızca gerekirse ilk kullanımda indirilip önbelleğe alınır.
+  'js/ocr.js',
+  'vendor/tesseract/tesseract.min.js',
+  'vendor/tesseract/worker.min.js',
+  'vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
+  'vendor/tesseract/tur.traineddata.gz',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',

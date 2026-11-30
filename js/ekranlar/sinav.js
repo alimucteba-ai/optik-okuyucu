@@ -1,6 +1,7 @@
 // Bir sınavın ayrıntısı: bilgiler ve cevap anahtarı.
 import { sinavGetir, sinifGetir, ogrencileriGetir, sinavSonuclari } from '../db.js';
 import { kacis, tarihYaz, puanYaz } from '../ui.js';
+import { yanlisKuraliYazisi } from '../puanlama.js';
 
 export function anahtarIzgarasi(cevaplar, puanlar) {
   const esit = puanlar.every((p) => p === puanlar[0]);
@@ -44,6 +45,7 @@ export default {
           <dt>Sınıf</dt><dd>${sinif ? `${kacis(sinif.ad)} <span class="muted">(${ogrenciSayisi} öğrenci)</span>` : '<i>silinmiş sınıf</i>'}</dd>
           <dt>Soru</dt><dd>${sinav.anahtar.A.length}</dd>
           <dt>Puan</dt><dd>${esit ? `Her soru ${puanYaz(sinav.puanlar[0])} puan · ` : 'Sorulara göre değişiyor · '}toplam <b>${puanYaz(toplam)}</b></dd>
+          <dt>Yanlışlar</dt><dd>${kacis(yanlisKuraliYazisi(sinav))}</dd>
           <dt>Kitapçık</dt><dd>${sinav.kitapcikli ? 'A ve B (ayrı anahtar)' : 'Tek anahtar'}</dd>
         </dl>
       </div>

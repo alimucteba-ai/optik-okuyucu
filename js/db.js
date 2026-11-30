@@ -80,7 +80,11 @@ export async function siniflariGetir() {
     .sort((a, b) => turkceSirala(a.ad, b.ad));
 }
 
+// Adres çubuğundan gelen geçersiz kimlik (ör. "#/sinif/abc") hata yerine "bulunamadı" sayılır
+const gecerliId = (id) => Number.isFinite(id);
+
 export async function sinifGetir(id) {
+  if (!gecerliId(id)) return null;
   const d = await ac();
   return bekle(d.transaction('siniflar').objectStore('siniflar').get(id));
 }
@@ -186,6 +190,7 @@ export async function sinavlariGetir() {
 }
 
 export async function sinavGetir(id) {
+  if (!gecerliId(id)) return null;
   const d = await ac();
   return bekle(d.transaction('sinavlar').objectStore('sinavlar').get(id));
 }
@@ -217,6 +222,7 @@ export async function sinavSonuclari(sinavId) {
 }
 
 export async function sonucGetir(id) {
+  if (!gecerliId(id)) return null;
   const d = await ac();
   return bekle(d.transaction('sonuclar').objectStore('sonuclar').get(id));
 }

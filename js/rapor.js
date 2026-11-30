@@ -1,5 +1,5 @@
 // Sınav raporu hesaplamaları ve Excel çıktısı.
-import { puanla, etkinKitapcik } from './puanlama.js';
+import { puanla, etkinKitapcik, yanlisOrani, yanlisKuraliYazisi } from './puanlama.js';
 import { FORM } from './layout.js';
 import { xlsxOlustur } from './xlsx.js';
 import { tarihYaz } from './ui.js';
@@ -31,6 +31,7 @@ export function raporHesapla(sinav, sonuclar, ogrenciler) {
         yanlis: p.yanlis,
         bos: p.bos,
         coklu: p.coklu,
+        net: p.net,
         puan: p.puan,
         yuzde: toplamPuan ? yuvarla((p.puan / toplamPuan) * 100) : 0,
         sorular: p.sorular,
@@ -45,6 +46,7 @@ export function raporHesapla(sinav, sonuclar, ogrenciler) {
     sinifMevcudu: ogrenciler.length,
     disarida,
     toplamPuan,
+    netVar: yanlisOrani(sinav).oran > 0,
     ortalama: puanlar.length ? yuvarla(puanlar.reduce((a, b) => a + b, 0) / puanlar.length, 2) : null,
     enYuksek: puanlar.length ? Math.max(...puanlar) : null,
     enDusuk: puanlar.length ? Math.min(...puanlar) : null,
@@ -100,12 +102,12 @@ export function raporExcel(sinav, sinifAdi, rapor) {
 
   // 1. Sonuçlar
   const baslik = ['Okul No', 'Ad', 'Soyad', ...(sinav.kitapcikli ? ['Kitapçık'] : []),
-    'Doğru', 'Yanlış', 'Boş', ...(ciftVar ? ['Çift İşaret'] : []), 'Puan', 'Yüzde (%)'].map(K);
+    'Doğru', 'Yanlış', 'Boş', ...(ciftVar ? ['Çift İşaret'] : []), ...(ozet.netVar ? ['Net'] : []), 'Puan', 'Yüzde (%)'].map(K);
   const sonuclarSayfa = [
     ...bilgi,
     baslik,
     ...satirlar.map((r) => [r.no, r.ad, r.soyad, ...(sinav.kitapcikli ? [r.kitapcik] : []),
-      r.dogru, r.yanlis, r.bos, ...(ciftVar ? [r.coklu] : []), r.puan, r.yuzde]),
+      r.dogru, r.yanlis, r.bos, ...(ciftVar ? [r.coklu] : []), ...(ozet.netVar ? [r.net] : []), r.puan, r.yuzde]),
   ];
 
   // 2. Cevaplar (öğrenci × soru)
@@ -137,6 +139,7 @@ export function raporExcel(sinav, sinifAdi, rapor) {
     [K('Okutulan öğrenci'), ozet.okutulan],
     [K('Sınıf mevcudu'), ozet.sinifMevcudu],
     [K('Toplam puan'), ozet.toplamPuan],
+    [K('Yanlış cevaplar'), yanlisKuraliYazisi(sinav)],
     [K('Sınıf ortalaması'), ozet.ortalama ?? ''],
     [K('Ortalama (%)'), ozet.ortalamaYuzde ?? ''],
     [K('En yüksek puan'), ozet.enYuksek ?? '', kisiler(ozet.enYuksekler)],
