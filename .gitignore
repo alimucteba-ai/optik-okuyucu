@@ -1,0 +1,6 @@
+# Windows / editör dosyaları
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+__pycache__/

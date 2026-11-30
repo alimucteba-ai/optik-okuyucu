@@ -1,0 +1,436 @@
+// Cevap kâğıdı okuyucu (OpenCV.js ile).
+//
+// Adımlar:
+//  1. Fotoğrafta dört siyah köşe karesini bul.
+//  2. Kâğıdı düzleştir (perspektif düzeltme) → her mm 8 piksel olan düz bir görüntü.
+//  3. Sol üstteki küçük yön karesine bakarak kâğıt ters mi, anla; tersse çevir.
+//  4. Gölgeleri dengele, her baloncuğun ne kadar karardığını ölç.
+//  5. Her soruda / her hanede hangi baloncuğun işaretli olduğuna karar ver.
+
+import { formDuzeni, FORM } from './layout.js';
+
+const OLCEK = 8; // düz görüntüde 1 mm = 8 piksel
+const DUZEN = formDuzeni();
+const K = Object.fromEntries(DUZEN.kose.map((k) => [k.ad, k]));
+const KISA_KENAR = K['sag-ust'].x - K['sol-ust'].x;   // köşe merkezleri arası genişlik (mm)
+const UZUN_KENAR = K['sol-alt'].y - K['sol-ust'].y;   // köşe merkezleri arası yükseklik (mm)
+const BEKLENEN_ORAN = UZUN_KENAR / KISA_KENAR;         // ≈ 1.51
+const KOSE_ORANI = DUZEN.kose[0].boyut / KISA_KENAR;   // köşe karesi kenarı / genişlik ≈ 0.07
+const GENISLIK = Math.round(DUZEN.kagit.w * OLCEK);
+const YUKSEKLIK = Math.round(DUZEN.kagit.h * OLCEK);
+
+// Karar eşikleri. "Fark" = baloncuğun, boş baloncukların tipik koyuluğundan ne kadar koyu olduğu (0-1).
+// Eşik her kâğıtta, o öğrencinin kaleminin tipik koyuluğuna göre ayarlanır:
+//   eşik = tipik dolu baloncuk farkı × kaleminOrani  (enAz ile enCok arasında tutulur)
+export const ESIKLER = {
+  kaleminOrani: 0.5,  // kendi kaleminin yarısı kadar koyu olmayan iz (ör. silgi izi) işaret sayılmaz
+  enAz: 0.22,
+  enCok: 0.4,
+  ikinciOran: 0.6,    // en koyu baloncuğun en az %60'ı kadar koyu olan ikinci baloncuk "çift işaret" sayılır
+  supheliBant: 0.35,  // eşiğe bu oranda yakın kararlar "şüpheli" olarak işaretlenir
+};
+
+export class OkumaHatasi extends Error {
+  constructor(mesaj, ipucu) {
+    super(mesaj);
+    this.ipucu = ipucu;
+  }
+}
+
+// ---------- OpenCV yükleme ----------
+
+let cvSozu = null;
+
+/** OpenCV.js'i (10 MB) ilk ihtiyaçta yükler. */
+export function opencvYukle() {
+  if (!cvSozu) {
+    cvSozu = new Promise((coz, reddet) => {
+      if (window.cv?.Mat) return coz(window.cv);
+      const s = document.createElement('script');
+      s.src = new URL('../vendor/opencv.js', import.meta.url).href;
+      s.async = true;
+      s.onload = () => {
+        const c = window.cv;
+        if (c?.Mat) return coz(c);
+        if (typeof c?.then === 'function') {
+          c.then((m) => {
+            // Emscripten modülü kendisi "then" içerir; sonsuz döngüye girmemek için kaldır.
+            if (typeof m.then === 'function') delete m.then;
+            window.cv = m;
+            coz(m);
+          });
+        } else {
+          reddet(new Error('Görüntü işleme kütüphanesi başlatılamadı.'));
+        }
+      };
+      s.onerror = () => reddet(new Error('Görüntü işleme kütüphanesi (vendor/opencv.js) yüklenemedi.'));
+      document.head.appendChild(s);
+    });
+    cvSozu.catch(() => { cvSozu = null; });
+  }
+  return cvSozu;
+}
+
+// ---------- Fotoğrafı tuvale alma ----------
+
+/** Dosyayı (fotoğraf) en uzun kenarı en fazla `enFazla` piksel olan bir tuvale çizer. */
+export async function dosyadanTuval(dosya, enFazla = 2000) {
+  let kaynak;
+  try {
+    kaynak = await createImageBitmap(dosya, { imageOrientation: 'from-image' });
+  } catch {
+    const url = URL.createObjectURL(dosya);
+    try {
+      kaynak = new Image();
+      kaynak.src = url;
+      await kaynak.decode();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  const w = kaynak.width, h = kaynak.height;
+  const k = Math.min(1, enFazla / Math.max(w, h));
+  const tuval = document.createElement('canvas');
+  tuval.width = Math.round(w * k);
+  tuval.height = Math.round(h * k);
+  tuval.getContext('2d').drawImage(kaynak, 0, 0, tuval.width, tuval.height);
+  kaynak.close?.();
+  return tuval;
+}
+
+// ---------- 1. Köşe işaretlerini bulma ----------
+
+function koseAdaylari(cv, gri, t) {
+  const bulanik = t(new cv.Mat());
+  cv.GaussianBlur(gri, bulanik, new cv.Size(5, 5), 0);
+  const blok = (Math.round(Math.max(gri.cols, gri.rows) / 8) | 1);
+  // İki hassasiyetle ara: normal ayar çoğu fotoğrafta yeter; sıkı ayar, gölgede kalan köşe
+  // karesinin koyu zeminle birleştiği durumları kurtarır. Sonuçlar birleştirilir.
+  const tumu = [];
+  for (const sabit of [15, 35]) {
+    for (const a of tekEsikleAdaylar(cv, bulanik, blok, sabit, t)) {
+      if (!tumu.some((b) => uzaklik(a, b) < Math.max(a.kenar, b.kenar) / 2)) tumu.push(a);
+    }
+  }
+  return tumu;
+}
+
+function tekEsikleAdaylar(cv, bulanik, blok, sabit, t) {
+  const gri = bulanik;
+  const ikili = t(new cv.Mat());
+  cv.adaptiveThreshold(bulanik, ikili, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, blok, sabit);
+
+  const konturlar = t(new cv.MatVector());
+  const hiyerarsi = t(new cv.Mat());
+  cv.findContours(ikili, konturlar, hiyerarsi, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+
+  const toplam = gri.cols * gri.rows;
+  const adaylar = [];
+  for (let i = 0; i < konturlar.size(); i++) {
+    const c = konturlar.get(i);
+    try {
+      const alan = cv.contourArea(c);
+      if (alan < toplam * 0.00004 || alan > toplam * 0.02) continue;
+
+      const rr = cv.minAreaRect(c);
+      const w = rr.size.width, h = rr.size.height;
+      if (!w || !h || Math.min(w, h) / Math.max(w, h) < 0.6) continue;
+      // Eğik çekimde kare yamuğa döner ve bulanıklıkta köşeleri yuvarlanır; bu yüzden sınır esnek.
+      if (alan / (w * h) < 0.75) continue;
+
+      const yaklasik = new cv.Mat();
+      cv.approxPolyDP(c, yaklasik, 0.06 * cv.arcLength(c, true), true);
+      const dortKose = yaklasik.rows === 4;
+      // Daire de 4 köşeli bir şekle yaklaştırılabilir; ama daire alanı içine çizilen dörtgenin
+      // ~1,57 katıdır, kare ise ~1 katı. Böylece doldurulmuş yuvarlak baloncuklar elenir.
+      const dortgenAlani = dortKose ? cv.contourArea(yaklasik) : 0;
+      yaklasik.delete();
+      if (!dortKose || alan / dortgenAlani > 1.2) continue;
+
+      // İçi dolu mu? (öğrenci no yazı kutuları gibi içi boş kareleri ele)
+      const r = cv.boundingRect(c);
+      const maske = cv.Mat.zeros(r.height, r.width, cv.CV_8UC1);
+      cv.drawContours(maske, konturlar, i, new cv.Scalar(255), cv.FILLED, cv.LINE_8, hiyerarsi, 0, new cv.Point(-r.x, -r.y));
+      const bolge = ikili.roi(r);
+      const kesisim = new cv.Mat();
+      cv.bitwise_and(bolge, maske, kesisim);
+      const doluluk = cv.countNonZero(kesisim) / Math.max(1, cv.countNonZero(maske));
+      maske.delete(); bolge.delete(); kesisim.delete();
+      if (doluluk < 0.85) continue;
+
+      const m = cv.moments(c);
+      adaylar.push({ x: m.m10 / m.m00, y: m.m01 / m.m00, kenar: Math.sqrt(alan), alan });
+    } finally {
+      c.delete();
+    }
+  }
+  return adaylar;
+}
+
+const uzaklik = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Adaylar arasından cevap kâğıdının dört köşesini oluşturan en iyi dörtlüyü seçer. */
+function enIyiDortlu(adaylar) {
+  const liste = [...adaylar].sort((a, b) => b.alan - a.alan).slice(0, 18);
+  let enIyi = null;
+  const n = liste.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
+    const dort = [liste[a], liste[b], liste[c], liste[d]];
+    const kenarlar = dort.map((p) => p.kenar);
+    if (Math.max(...kenarlar) / Math.min(...kenarlar) > 1.8) continue;
+
+    // Merkez etrafında açıya göre sırala (görüntüde saat yönü)
+    const mx = dort.reduce((s, p) => s + p.x, 0) / 4;
+    const my = dort.reduce((s, p) => s + p.y, 0) / 4;
+    let p = dort.slice().sort((u, v) => Math.atan2(u.y - my, u.x - mx) - Math.atan2(v.y - my, v.x - mx));
+
+    // Dışbükey dörtgen mi?
+    let isaret = 0, disbukey = true;
+    for (let i = 0; i < 4; i++) {
+      const o = p[i], q = p[(i + 1) % 4], r = p[(i + 2) % 4];
+      const capraz = (q.x - o.x) * (r.y - q.y) - (q.y - o.y) * (r.x - q.x);
+      const s = Math.sign(capraz);
+      if (!s || (isaret && s !== isaret)) { disbukey = false; break; }
+      isaret = s;
+    }
+    if (!disbukey) continue;
+
+    let s = [0, 1, 2, 3].map((i) => uzaklik(p[i], p[(i + 1) % 4]));
+    // p0-p1 kısa kenar olacak şekilde döndür
+    if (s[0] + s[2] > s[1] + s[3]) { p = [p[1], p[2], p[3], p[0]]; s = [s[1], s[2], s[3], s[0]]; }
+    const kisa = (s[0] + s[2]) / 2, uzun = (s[1] + s[3]) / 2;
+    const oran = uzun / kisa;
+    if (oran < BEKLENEN_ORAN * 0.8 || oran > BEKLENEN_ORAN * 1.25) continue;
+    if (Math.min(s[0], s[2]) / Math.max(s[0], s[2]) < 0.6) continue;
+    if (Math.min(s[1], s[3]) / Math.max(s[1], s[3]) < 0.6) continue;
+    const kenarOrt = kenarlar.reduce((x, y) => x + y, 0) / 4;
+    const ko = kenarOrt / kisa / KOSE_ORANI;
+    if (ko < 0.8 || ko > 1.3) continue;
+
+    const puan = kisa * uzun;
+    if (!enIyi || puan > enIyi.puan) enIyi = { puan, p };
+  }
+  return enIyi?.p ?? null;
+}
+
+/**
+ * Canlı kamera için hızlı köşe arama: küçük bir tuvalde dört köşe karesini bulur.
+ * @returns {Promise<{x:number,y:number}[]|null>} tuval koordinatlarında dört nokta ya da null
+ */
+export async function koseleriBul(tuval) {
+  const cv = await opencvYukle();
+  const matlar = [];
+  const t = (m) => { matlar.push(m); return m; };
+  try {
+    const gri = t(new cv.Mat());
+    cv.cvtColor(t(cv.imread(tuval)), gri, cv.COLOR_RGBA2GRAY);
+    const p = enIyiDortlu(koseAdaylari(cv, gri, t));
+    return p ? p.map((q) => ({ x: q.x, y: q.y })) : null;
+  } finally {
+    matlar.forEach((m) => m.delete());
+  }
+}
+
+/** Hata ayıklama: fotoğraftaki köşe adaylarını döndürür (yalnızca testlerde kullanılır). */
+export async function _koseTeshisi(tuval) {
+  const cv = await opencvYukle();
+  const matlar = [];
+  const t = (m) => { matlar.push(m); return m; };
+  try {
+    const gri = t(new cv.Mat());
+    cv.cvtColor(t(cv.imread(tuval)), gri, cv.COLOR_RGBA2GRAY);
+    const k = Math.min(1, 1000 / Math.max(gri.cols, gri.rows));
+    const kucuk = t(new cv.Mat());
+    cv.resize(gri, kucuk, new cv.Size(Math.round(gri.cols * k), Math.round(gri.rows * k)), 0, 0, cv.INTER_AREA);
+    const adaylar = koseAdaylari(cv, kucuk, t);
+    return { k, boyut: [kucuk.cols, kucuk.rows], adaylar, dortlu: enIyiDortlu(adaylar) };
+  } finally {
+    matlar.forEach((m) => m.delete());
+  }
+}
+
+// ---------- Ana okuma ----------
+
+/**
+ * Bir tuvaldeki (fotoğraf) cevap kâğıdını okur.
+ * @param {HTMLCanvasElement} tuval
+ * @returns {Promise<object>} okuma sonucu (bkz. sonucOlustur)
+ */
+export async function kagitOku(tuval) {
+  const cv = await opencvYukle();
+  const matlar = [];
+  const t = (m) => { matlar.push(m); return m; };
+  try {
+    const renkli = t(cv.imread(tuval));
+    const gri = t(new cv.Mat());
+    cv.cvtColor(renkli, gri, cv.COLOR_RGBA2GRAY);
+
+    // Köşe arama küçültülmüş görüntüde yapılır (hızlı)
+    const k = Math.min(1, 1000 / Math.max(gri.cols, gri.rows));
+    const kucuk = t(new cv.Mat());
+    cv.resize(gri, kucuk, new cv.Size(Math.round(gri.cols * k), Math.round(gri.rows * k)), 0, 0, cv.INTER_AREA);
+    const adaylar = koseAdaylari(cv, kucuk, t);
+    const p = enIyiDortlu(adaylar);
+    if (!p) {
+      throw new OkumaHatasi('Kâğıdın dört köşesindeki siyah kareler bulunamadı.',
+        'Kâğıdın tamamı (dört köşe karesi) fotoğrafta görünmeli. Kâğıdı düz bir zemine koyup tam üstten, gölge düşürmeden çekin.');
+    }
+
+    // İki olası yön: p0 sol üst ya da p2 sol üst. Önce p0 kabul et, sonra yön karesiyle kontrol et.
+    const kaynak = [p[0], p[1], p[2], p[3]].map((q) => [q.x / k, q.y / k]).flat();
+    const hedef = [K['sol-ust'], K['sag-ust'], K['sag-alt'], K['sol-alt']].map((q) => [q.x * OLCEK, q.y * OLCEK]).flat();
+    const kaynakM = t(cv.matFromArray(4, 1, cv.CV_32FC2, kaynak));
+    const hedefM = t(cv.matFromArray(4, 1, cv.CV_32FC2, hedef));
+    const donusum = t(cv.getPerspectiveTransform(kaynakM, hedefM));
+
+    const duz = t(new cv.Mat());
+    const duzRenkli = t(new cv.Mat());
+    const boyut = new cv.Size(GENISLIK, YUKSEKLIK);
+    cv.warpPerspective(gri, duz, donusum, boyut, cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+    cv.warpPerspective(renkli, duzRenkli, donusum, boyut, cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+
+    // Gölge dengeleme: her pikseli çevresindeki en açık değere (kâğıt rengine) böl.
+    const normal = t(golgeDengele(cv, duz, t));
+
+    // Yön kontrolü
+    const yi = DUZEN.yonIsareti;
+    const yonNormal = bolgeKoyulugu(normal, yi.x, yi.y, yi.boyut * 0.35);
+    const yonTers = bolgeKoyulugu(normal, DUZEN.kagit.w - yi.x, DUZEN.kagit.h - yi.y, yi.boyut * 0.35);
+    let ters = false;
+    if (yonTers > yonNormal) {
+      ters = true;
+      const gecici = t(new cv.Mat());
+      cv.rotate(normal, gecici, cv.ROTATE_180);
+      gecici.copyTo(normal);
+      cv.rotate(duzRenkli, gecici, cv.ROTATE_180);
+      gecici.copyTo(duzRenkli);
+    }
+    if (Math.max(yonNormal, yonTers) < 0.35) {
+      throw new OkumaHatasi('Kâğıt tanınamadı (yön işareti yok).',
+        'Bu uygulamanın cevap kâğıdını kullandığınızdan ve 4\'lü sayfayı kestiğinizden emin olun. Fotoğrafta tek bir kâğıt olsun.');
+    }
+
+    const sonuc = sonucOlustur(normal);
+    sonuc.ters = ters;
+    sonuc.gorsel = gorselCiz(cv, duzRenkli, sonuc);
+    return sonuc;
+  } finally {
+    for (const m of matlar) { try { m.delete(); } catch { /* zaten silinmiş */ } }
+  }
+}
+
+function golgeDengele(cv, duz, t) {
+  const arka = t(new cv.Mat());
+  const cekirdek = t(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7 * OLCEK + 1, 7 * OLCEK + 1)));
+  cv.dilate(duz, arka, cekirdek);
+  cv.GaussianBlur(arka, arka, new cv.Size(31, 31), 0);
+  const normal = new cv.Mat();
+  cv.divide(duz, arka, normal, 255);
+  return normal;
+}
+
+/** (x, y) mm merkezli, yarıçapı r mm olan dairenin koyuluğu: 0 = beyaz kâğıt, 1 = tam siyah. */
+function bolgeKoyulugu(normal, xMm, yMm, rMm) {
+  const cx = xMm * OLCEK, cy = yMm * OLCEK, r = rMm * OLCEK;
+  const veri = normal.data, w = normal.cols, h = normal.rows;
+  let toplam = 0, adet = 0;
+  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+      toplam += veri[y * w + x];
+      adet++;
+    }
+  }
+  return adet ? 1 - toplam / adet / 255 : 0;
+}
+
+// ---------- Karar ----------
+
+function ortanca(dizi) {
+  const s = [...dizi].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Bir grup baloncuktan (bir soru ya da bir hane) hangilerinin işaretli olduğuna karar verir. */
+function grupKarari(koyuluklar, taban, esik) {
+  const farklar = koyuluklar.map((d) => d - taban);
+  const sirali = [...farklar].sort((a, b) => b - a);
+  const enBuyuk = sirali[0];
+  const yakin = (f) => Math.abs(f - esik) < esik * ESIKLER.supheliBant;
+  if (enBuyuk < esik) return { secilen: [], durum: 'bos', supheli: yakin(enBuyuk) };
+  const secilen = farklar
+    .map((f, i) => (f >= esik && f >= enBuyuk * ESIKLER.ikinciOran ? i : -1))
+    .filter((i) => i >= 0);
+  // Şüpheli: en koyu işaret eşiğe yakın ya da seçilmeyen ikinci baloncuk da epey koyu
+  const supheli = yakin(enBuyuk) || (secilen.length === 1 && yakin(sirali[1]));
+  return { secilen, durum: secilen.length === 1 ? 'tamam' : 'coklu', supheli };
+}
+
+function sonucOlustur(normal) {
+  const ic = 0.62; // baloncuğun çerçevesine değmeden içini ölç
+  const noKoyu = DUZEN.ogrenciNo.map((sutun) => sutun.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic)));
+  const cevapKoyu = DUZEN.sorular.map((s) => s.baloncuklar.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic)));
+  const kitapcikKoyu = DUZEN.kitapcik.baloncuklar.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic));
+  // Taban: boş baloncukların tipik koyuluğu (içindeki gri harf/rakam yüzünden 0 değildir)
+  const taban = ortanca([...noKoyu.flat(), ...cevapKoyu.flat(), ...kitapcikKoyu]);
+
+  // Bu öğrencinin kaleminin tipik koyuluğu: açıkça doldurulmuş grupların en koyu baloncukları
+  const gruplarinEnKoyusu = [...noKoyu, ...cevapKoyu, kitapcikKoyu].map((g) => Math.max(...g) - taban);
+  const belirgin = gruplarinEnKoyusu.filter((f) => f >= 0.3);
+  const tipik = belirgin.length >= 3 ? ortanca(belirgin) : 0.5;
+  const esik = Math.min(ESIKLER.enCok, Math.max(ESIKLER.enAz, tipik * ESIKLER.kaleminOrani));
+
+  const haneler = noKoyu.map((sutun) => {
+    const k = grupKarari(sutun, taban, esik);
+    return { deger: k.durum === 'tamam' ? String(k.secilen[0]) : null, durum: k.durum, secilen: k.secilen, supheli: k.supheli };
+  });
+  const noTamam = haneler.every((h) => h.durum === 'tamam');
+
+  const cevaplar = cevapKoyu.map((d, i) => {
+    const k = grupKarari(d, taban, esik);
+    const harfler = k.secilen.map((j) => FORM.harfler[j]);
+    return { soru: i + 1, isaret: k.durum === 'tamam' ? harfler[0] : null, durum: k.durum, secilen: harfler, supheli: k.supheli };
+  });
+
+  const kk = grupKarari(kitapcikKoyu, taban, esik);
+  const kitapcik = {
+    deger: kk.durum === 'tamam' ? DUZEN.kitapcik.baloncuklar[kk.secilen[0]].harf : null,
+    durum: kk.durum,
+    secilen: kk.secilen.map((j) => DUZEN.kitapcik.baloncuklar[j].harf),
+    supheli: kk.supheli,
+  };
+
+  return {
+    ogrenciNo: noTamam ? haneler.map((h) => h.deger).join('') : null,
+    haneler,
+    kitapcik,
+    cevaplar,
+    olcumler: { taban, esik, tipik, noKoyu, cevapKoyu, kitapcikKoyu },
+  };
+}
+
+// ---------- Sonuç görseli ----------
+
+function gorselCiz(cv, duzRenkli, sonuc) {
+  const tuval = document.createElement('canvas');
+  cv.imshow(tuval, duzRenkli);
+  const ctx = tuval.getContext('2d');
+  ctx.lineWidth = 3;
+  const halka = (b, renk) => {
+    ctx.strokeStyle = renk;
+    ctx.beginPath();
+    ctx.arc(b.x * OLCEK, b.y * OLCEK, b.r * OLCEK + 3, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  sonuc.haneler.forEach((h, i) => h.secilen.forEach((d) => halka(DUZEN.ogrenciNo[i][d], h.durum === 'tamam' ? '#1a9b5b' : '#e07b00')));
+  sonuc.kitapcik.secilen.forEach((harf) => halka(
+    DUZEN.kitapcik.baloncuklar.find((b) => b.harf === harf), sonuc.kitapcik.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
+  sonuc.cevaplar.forEach((c, i) => {
+    const soru = DUZEN.sorular[i];
+    c.secilen.forEach((harf) => halka(soru.baloncuklar[FORM.harfler.indexOf(harf)], c.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
+  });
+  return tuval;
+}

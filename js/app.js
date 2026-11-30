@@ -1,0 +1,79 @@
+// Uygulamanın ana dosyası: ekranlar arası geçiş ve PWA kurulumu.
+import formEkrani from './ekranlar/form.js';
+import siniflarEkrani from './ekranlar/siniflar.js';
+import sinifEkrani from './ekranlar/sinif.js';
+import taraEkrani from './ekranlar/tara.js';
+import sinavlarEkrani from './ekranlar/sinavlar.js';
+import sinavEkrani from './ekranlar/sinav.js';
+import sinavDuzenleEkrani from './ekranlar/sinav-duzenle.js';
+import okutSecEkrani from './ekranlar/okut-sec.js';
+import okutEkrani from './ekranlar/okut.js';
+import sonucEkrani from './ekranlar/sonuc.js';
+import raporEkrani from './ekranlar/rapor.js';
+import ayarlarEkrani from './ekranlar/ayarlar.js';
+
+const icerik = document.getElementById('icerik');
+const baslik = document.getElementById('baslik');
+
+// Adres (#/...) → ekran. "sekme": alttaki menüde hangisinin seçili görüneceği.
+const ekranlar = {
+  sinavlar: { ...sinavlarEkrani, sekme: 'sinavlar' },
+  sinav: { ...sinavEkrani, sekme: 'sinavlar' },
+  'sinav-yeni': { ...sinavDuzenleEkrani, sekme: 'sinavlar' },
+  'sinav-duzenle': { ...sinavDuzenleEkrani, sekme: 'sinavlar' },
+  siniflar: { ...siniflarEkrani, sekme: 'siniflar' },
+  sinif: { ...sinifEkrani, sekme: 'siniflar' },
+  tara: { ...okutSecEkrani, sekme: 'tara' },
+  okut: { ...okutEkrani, sekme: 'tara' },
+  dene: { ...taraEkrani, sekme: 'tara' },
+  sonuc: { ...sonucEkrani, sekme: 'sinavlar' },
+  rapor: { ...raporEkrani, sekme: 'sinavlar' },
+  ayarlar: { ...ayarlarEkrani, sekme: null },
+  form: { ...formEkrani, sekme: 'form' },
+};
+
+let sayac = 0;
+let aktif = null;
+async function git() {
+  const [ad, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const ekran = ekranlar[ad] || ekranlar.sinavlar;
+  const bu = ++sayac;
+  // Önceki ekranın açık kaynaklarını (ör. kamera) kapat
+  try { aktif?.kapat?.call(aktif); } catch (e) { console.warn(e); }
+  aktif = ekran;
+  document.querySelectorAll('dialog.pencere').forEach((d) => d.remove());
+  baslik.textContent = ekran.baslik;
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === ekran.sekme));
+  try {
+    await ekran.ciz.call(ekran, icerik, param);
+  } catch (e) {
+    console.error(e);
+    if (bu === sayac) {
+      icerik.innerHTML = `<div class="card empty"><h2>Bir hata oluştu</h2><p class="muted">${String(e.message || e)}</p></div>`;
+    }
+  }
+  if (bu === sayac) window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', git);
+git();
+
+// ---------- PWA: internetsiz çalışma ve "Uygulamayı yükle" düğmesi ----------
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker kaydedilemedi:', e));
+}
+
+let kurulumOlayi = null;
+const kurBtn = document.getElementById('kurBtn');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  kurulumOlayi = e;
+  kurBtn.hidden = false;
+});
+kurBtn.addEventListener('click', async () => {
+  if (!kurulumOlayi) return;
+  kurulumOlayi.prompt();
+  await kurulumOlayi.userChoice;
+  kurulumOlayi = null;
+  kurBtn.hidden = true;
+});
+window.addEventListener('appinstalled', () => { kurBtn.hidden = true; });

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Optik Okuyucu</title>
+  <meta name="description" content="Okul için optik form okuma uygulaması">
+  <meta name="theme-color" content="#1f6f5c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="baslik">Optik Okuyucu</h1>
+    <div class="topbar-sag">
+      <button id="kurBtn" class="btn btn-small" hidden>Uygulamayı yükle</button>
+      <a href="#/ayarlar" class="topbar-ikon" title="Ayarlar ve yedek" aria-label="Ayarlar ve yedek">⚙️</a>
+    </div>
+  </header>
+
+  <main id="icerik" class="content">
+    <!-- Ekranlar js/app.js tarafından buraya çizilir -->
+  </main>
+
+  <nav class="tabbar" aria-label="Ana menü">
+    <a href="#/sinavlar" data-tab="sinavlar">
+      <span class="tab-ikon" aria-hidden="true">📋</span><span>Sınavlar</span>
+    </a>
+    <a href="#/siniflar" data-tab="siniflar">
+      <span class="tab-ikon" aria-hidden="true">🏫</span><span>Sınıflar</span>
+    </a>
+    <a href="#/tara" data-tab="tara">
+      <span class="tab-ikon" aria-hidden="true">📷</span><span>Tara</span>
+    </a>
+    <a href="#/form" data-tab="form">
+      <span class="tab-ikon" aria-hidden="true">🖨️</span><span>Form</span>
+    </a>
+  </nav>
+
+  <!-- Yazdırırken yalnızca bu alan görünür -->
+  <div id="yazdirAlani" class="print-area" aria-hidden="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

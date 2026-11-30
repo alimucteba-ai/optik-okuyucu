@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Okuyucu Testi</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #f6f7f5; color: #1d2420; }
+    table { border-collapse: collapse; background: #fff; font-size: 14px; }
+    th, td { border: 1px solid #ccd; padding: 4px 8px; text-align: left; }
+    .ok { color: #1a7a45; font-weight: 700; }
+    .hata { color: #b3261e; font-weight: 700; }
+    #ornekler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #ornekler figure { margin: 0; background: #fff; padding: 4px; }
+    #ornekler canvas { width: 180px; height: auto; display: block; }
+    figcaption { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Okuyucu testi (yapay fotoğraflar)</h1>
+  <p>Bilinen cevaplarla işaretlenmiş yapay fotoğraflar üretilir, okuyucuya okutulur ve sonuç karşılaştırılır.</p>
+  <p id="durum">Hazırlanıyor…</p>
+  <div id="sonuc"></div>
+  <div id="ornekler"></div>
+  <script type="module" src="okuyucu-test.js"></script>
+</body>
+</html>
