@@ -3,6 +3,8 @@
 
     <!-- Canlı kamerayla kâğıt okutma ve fotoğraf çekme -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Yalnızca "Listeyi fotoğraftan oku" (Claude API) internete bağlanır; diğer her şey internetsiz -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Okunan kâğıtta kısa titreşim -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Yalnızca Android 9 ve öncesi: PDF / Excel / yedek dosyasını İndirilenler'e kaydetmek için -->

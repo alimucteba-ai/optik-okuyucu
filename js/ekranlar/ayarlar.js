@@ -2,6 +2,7 @@
 import { yedekOlustur, yedekOku, yedekYukle } from '../yedek.js';
 import { tumVeriler } from '../db.js';
 import { kacis, pencere, bildirim, dosyaIndir, dosyaPaylas, bugun, oku, yaz } from '../ui.js';
+import { onlineHazir, anahtarPenceresi, anahtarSil } from '../claude-liste.js';
 
 const boyutYaz = (b) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const sayiMetni = (s) => `${s.siniflar} sınıf, ${s.ogrenciler} öğrenci, ${s.sinavlar} sınav, ${s.sonuclar} okutulmuş kâğıt`;
@@ -40,11 +41,31 @@ export default {
       </div>
 
       <div class="card">
+        <h2>📷 Fotoğraftan liste okuma (online)</h2>
+        <p>Sınıf listesini fotoğraftan okumak için Claude API anahtarı kullanılır; yalnızca bu işlem internete bağlanır.
+        Anahtar yalnızca bu cihazda saklanır ve yedeğe girmez.</p>
+        <p class="muted small" id="anahtarDurum">${onlineHazir() ? '✅ API anahtarı girilmiş.' : 'API anahtarı girilmemiş. Listeyi Excel/CSV ile ya da elle de girebilirsiniz.'}</p>
+        <div class="iki-dugme">
+          <button class="btn btn-secondary" id="anahtarBtn">${onlineHazir() ? '🔑 Anahtarı değiştir' : '🔑 Anahtar gir'}</button>
+          <button class="btn btn-secondary" id="anahtarSilBtn" ${onlineHazir() ? '' : 'hidden'}>🗑️ Anahtarı sil</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>Uygulama</h2>
-        <p class="muted small">Optik Okuyucu · internetsiz çalışır, sunucu ya da hesap kullanmaz.<br>${kullanim}</p>
+        <p class="muted small">Optik Okuyucu · internetsiz çalışır, sunucu ya da hesap kullanmaz (yalnızca fotoğraftan liste okuma online'dır).<br>${kullanim}</p>
       </div>`;
 
     const $ = (s) => icerik.querySelector(s);
+    $('#anahtarBtn').addEventListener('click', async () => {
+      if (await anahtarPenceresi()) { bildirim('API anahtarı kaydedildi.'); this.ciz(icerik); }
+    });
+    $('#anahtarSilBtn').addEventListener('click', () => {
+      if (!confirm('API anahtarı bu cihazdan silinsin mi?')) return;
+      anahtarSil();
+      bildirim('API anahtarı silindi.');
+      this.ciz(icerik);
+    });
     const dosyaAd = () => `optik-yedek-${bugun()}.json`;
     const hazirla = async () => {
       const { blob, sayilar: s } = await yedekOlustur({ gorseller: $('#gorselli').checked });

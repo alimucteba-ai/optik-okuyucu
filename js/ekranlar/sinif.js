@@ -5,7 +5,9 @@ import {
 } from '../db.js';
 import { dosyaSatirlari, ogrencileriCoz, noDuzelt } from '../import.js';
 import { kacis, pencere, bildirim } from '../ui.js';
-import { yaziOku, ogrenciSatirlariCikar, gorselSec, ilerlemePenceresi, KARAKTERLER } from '../ocr.js';
+import { gorselSec, ilerlemePenceresi } from '../ocr.js';
+import { listeFotoOku } from '../liste-oku.js';
+import { onlineHazir, claudeIleOku, anahtarPenceresi, OnlineHata } from '../claude-liste.js';
 
 export default {
   baslik: 'Sınıf',
@@ -40,7 +42,7 @@ export default {
         <button class="btn btn-secondary" id="fotoAktarBtn">📷 Listeyi fotoğraftan oku</button>
         <input type="file" id="dosya" accept=".xlsx,.csv,.txt,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <p class="muted small">Excel (.xlsx) veya CSV dosyasında <b>Okul No</b>, <b>Ad</b>, <b>Soyad</b> sütunları olmalı. 4 haneden kısa numaraların başına sıfır eklenir (58 → 0058).
-        Basılı bir sınıf listesinin fotoğrafını da okutabilirsiniz; okunanları aktarmadan önce kontrol edip düzeltebilirsiniz.</p>
+        <b>📷 Fotoğraftan okuma</b> (el yazısı ya da basılı liste) internet ve Claude API anahtarı ister; okunanları aktarmadan önce kontrol edip düzeltebilirsiniz.</p>
       </div>
 
       ${ogrenciler.length ? `
@@ -129,44 +131,87 @@ export default {
     icerik.querySelector('#aktarBtn').addEventListener('click', () => dosyaInput.click());
 
     // ----- Fotoğraftan liste okuma -----
+    // Fotoğraftan liste okuma yalnızca online (Claude API) yapılır. Anahtar yoksa istenir; girmek
+    // istemeyen öğretmen listeyi dosyadan aktarır ya da elle girer.
     icerik.querySelector('#fotoAktarBtn').addEventListener('click', async () => {
+      if (!onlineHazir() && !(await anahtarPenceresi())) return;
       const dosya = await gorselSec('Sınıf listesinin fotoğrafı');
       if (!dosya) return;
+      await fotoOku(dosya);
+    });
+
+    const fotoOku = async (dosya) => {
       const ip = ilerlemePenceresi('Sınıf listesi okunuyor');
-      let okunan;
+      // Online okuma ile aynı anda, internetsiz okuyucu yalnızca satırların fotoğraf şeritlerini hazırlar
+      // (kontrol kolaylığı için; satır sayıları tutmazsa şerit gösterilmez).
+      const seritler = listeFotoOku(dosya, () => {}, { yalnizSerit: true }).catch(() => null);
+      let online;
       try {
-        okunan = await yaziOku(dosya, (o, m) => ip.guncelle(o, m), { karakterler: KARAKTERLER.liste });
+        online = await claudeIleOku(dosya, (o, m) => ip.guncelle(o, m));
       } catch (e) {
         console.error(e);
         ip.kapat();
-        pencere(`<div class="pencere-ic"><h2>Okunamadı</h2><p>${kacis(e.message)}</p><button class="btn" data-kapat>Tamam</button></div>`);
+        if (e instanceof OnlineHata && e.kalici) {
+          if (await anahtarPenceresi({ neden: e.message })) await fotoOku(dosya);
+          return;
+        }
+        pencere(`<div class="pencere-ic"><h2>Liste okunamadı</h2><p>${kacis(e.message)}</p>
+          <p class="muted small">Tekrar deneyebilir ya da listeyi <b>📥 Dosyadan aktar</b> veya <b>➕ Elle ekle</b> ile girebilirsiniz.</p>
+          <button class="btn" data-kapat>Tamam</button></div>`);
         return;
       }
+      ip.guncelle(1, 'Satır görüntüleri hazırlanıyor…');
+      const yerel = await seritler;
       ip.kapat();
-      fotoOnizleme(ogrenciSatirlariCikar(okunan.satirlar), okunan.metin, dosya);
-    });
+      // Şeritler ancak satırlar gerçekten hizalıysa gösterilir: sayılar eşit VE numaraların çoğu aynı sırada
+      // örtüşüyor olmalı (aksi hâlde yanlış satırın görüntüsü gösterilip öğretmen yanıltılabilir).
+      const yo = yerel?.ogrenciler || [];
+      const ayniNo = (a, b) => a && b && a.replace(/^0+/, '') === b.replace(/^0+/, '');
+      // Üstte fazladan (başlık) ya da eksik satır olabilir: numaraların en çok örtüştüğü kaydırma aranır
+      let enKaydir = 0, enOrtusen = -1;
+      for (let k = -2; k <= 2; k++) {
+        const ortusen = online.filter((o, i) => yo[i + k] && ayniNo(o.no, yo[i + k].no)).length;
+        if (ortusen > enOrtusen) { enOrtusen = ortusen; enKaydir = k; }
+      }
+      const gorseller = online.length && enOrtusen >= online.length * 0.5 ? online.map((_, i) => yo[i + enKaydir]?.gorsel) : [];
+      const satirlar = online.map((o, i) => ({ ...o, guven: o.emin ? 95 : 50, gorsel: gorseller[i] }));
+      fotoOnizleme(satirlar, '', dosya, !gorseller.some(Boolean));
+    };
 
-    const fotoOnizleme = (satirlar, hamMetin, dosya) => {
+    const fotoOnizleme = (satirlar, hamMetin, dosya, fotoAcik = false) => {
+      // Her öğrenci ayrı bir <tbody>: üstte fotoğraftaki satırın görüntüsü, altında düzenlenebilir alanlar.
+      // Yazı tanıma (özellikle el yazısında) hata yapabilir; öğretmen görüntüye bakarak düzeltir.
+      const supheli = (o) => o.guven != null && (!o.no || !o.ad || o.guven < 60);
+      // İsim çok düşük güvenle okunduysa (çoğu el yazısında) kutuya yazılmaz, yalnızca soluk ipucu olur:
+      // böylece yanlış isim fark edilmeden aktarılamaz ("ad boş" uyarısı çıkar).
+      const zayif = (o) => o.gorsel && o.guven < 30;
       const satirHtml = (o = { no: '', ad: '', soyad: '' }) => `
-        <tr>
-          <td><input class="t-no" inputmode="numeric" maxlength="6" value="${kacis(o.no)}" aria-label="Okul no"></td>
-          <td><input class="t-ad" value="${kacis(o.ad)}" aria-label="Ad"></td>
-          <td><input class="t-soyad" value="${kacis(o.soyad)}" aria-label="Soyad"></td>
-          <td><button type="button" class="satir-sil" aria-label="Satırı sil">✕</button></td>
-        </tr>`;
+        <tbody class="ogr${supheli(o) ? ' kontrol' : ''}">
+          ${o.gorsel ? `<tr class="satir-gorsel"><td colspan="4"><img src="${o.gorsel}" alt="Fotoğraftaki satır"></td></tr>` : ''}
+          <tr>
+            <td><input class="t-no" inputmode="numeric" maxlength="6" value="${kacis(o.no)}" aria-label="Okul no" placeholder="No"></td>
+            <td><input class="t-ad" value="${zayif(o) ? '' : kacis(o.ad)}" aria-label="Ad" placeholder="${zayif(o) && o.ad ? kacis(`${o.ad}?`) : 'Ad'}"></td>
+            <td><input class="t-soyad" value="${zayif(o) ? '' : kacis(o.soyad)}" aria-label="Soyad" placeholder="${zayif(o) && o.soyad ? kacis(`${o.soyad}?`) : 'Soyad'}"></td>
+            <td><button type="button" class="satir-sil" aria-label="Satırı sil">✕</button></td>
+          </tr>
+        </tbody>`;
+      const kontrolSayisi = satirlar.filter(supheli).length;
+      const zayifSayisi = satirlar.filter(zayif).length;
       const gorselUrl = URL.createObjectURL(dosya);
       const { el, kapat } = pencere(`
         <div class="pencere-ic pencere-genis">
           <h2>Fotoğraftan okunan liste</h2>
           ${satirlar.length
-            ? `<p><b>${satirlar.length} satır</b> okundu. Yazı tanıma hata yapabilir: numara ve isimleri fotoğrafla karşılaştırıp düzeltin, gereksiz satırları ✕ ile silin.</p>`
-            : '<p><b>Fotoğrafta öğrenci satırı bulunamadı.</b> Daha yakından, düz ve iyi ışıkta çekmeyi deneyin ya da aşağıya elle ekleyin.</p>'}
-          <details class="ham-metin"><summary>Fotoğrafı ve okunan yazıyı göster</summary>
-            <img src="${gorselUrl}" alt="Okutulan liste" class="okunan-gorsel"><pre>${kacis(hamMetin.trim())}</pre></details>
+            ? `<p><b>${satirlar.length} öğrenci satırı</b> bulundu. ${fotoAcik ? 'Numara ve isimleri yukarıdaki fotoğrafla' : 'Her satırın üstünde fotoğraftaki hâli var: numara ve isimleri ona bakarak'}
+                kontrol edin, yanlışları düzeltin.${zayifSayisi ? ` <span class="kontrol-not">${zayifSayisi} satırda isim (muhtemelen el yazısı) güvenle okunamadı: boş kutulara fotoğrafa bakarak yazın.</span>`
+                : kontrolSayisi ? ` <span class="kontrol-not">Sarı işaretli ${kontrolSayisi} satır özellikle kontrol edilmeli.</span>` : ''}</p>`
+            : '<p><b>Fotoğrafta öğrenci satırı bulunamadı.</b> Listeyi düz tutup iyi ışıkta, sayfayı kadraja sığdırarak çekin ya da aşağıya elle ekleyin.</p>'}
+          <details class="ham-metin"${fotoAcik ? ' open' : ''}><summary>Fotoğrafın tamamını göster</summary>
+            <img src="${gorselUrl}" alt="Okutulan liste" class="okunan-gorsel">${hamMetin.trim() ? `<pre>${kacis(hamMetin.trim())}</pre>` : ''}</details>
           <div class="tablo-kap">
             <table class="tablo duzenle-tablo">
               <thead><tr><th>Okul No</th><th>Ad</th><th>Soyad</th><th></th></tr></thead>
-              <tbody>${satirlar.map(satirHtml).join('')}</tbody>
+              ${satirlar.map(satirHtml).join('')}
             </table>
           </div>
           <button type="button" class="metin-btn" id="satirEkle">➕ Satır ekle</button>
@@ -177,22 +222,26 @@ export default {
           </div>
         </div>`);
       el.addEventListener('close', () => URL.revokeObjectURL(gorselUrl));
-      const govde = el.querySelector('tbody');
-      const sayac = () => { el.querySelector('#tAktar').textContent = `Aktar (${govde.rows.length})`; };
+      const tablo = el.querySelector('.duzenle-tablo');
+      const ogrSatirlari = () => [...tablo.querySelectorAll('tbody.ogr')];
+      const sayac = () => { el.querySelector('#tAktar').textContent = `Aktar (${ogrSatirlari().length})`; };
       sayac();
-      govde.addEventListener('click', (e) => {
-        if (e.target.closest('.satir-sil')) { e.target.closest('tr').remove(); sayac(); }
+      tablo.addEventListener('click', (e) => {
+        if (e.target.closest('.satir-sil')) { e.target.closest('tbody').remove(); sayac(); }
       });
+      // Yanlış okunmuş yazının üzerine doğrudan yazılabilsin: alana girince içerik seçilir
+      tablo.addEventListener('focusin', (e) => { if (e.target.matches('input')) e.target.select(); });
+      tablo.addEventListener('input', (e) => e.target.closest('tbody')?.classList.remove('kontrol'));
       el.querySelector('#satirEkle').addEventListener('click', () => {
-        govde.insertAdjacentHTML('beforeend', satirHtml());
-        govde.lastElementChild.querySelector('input').focus();
+        tablo.insertAdjacentHTML('beforeend', satirHtml());
+        tablo.lastElementChild.querySelector('input').focus();
         sayac();
       });
       el.querySelector('#tAktar').addEventListener('click', async () => {
         const hatalar = [];
         const liste = [];
         const gorulen = new Map();
-        [...govde.rows].forEach((tr, i) => {
+        ogrSatirlari().forEach((tr, i) => {
           tr.classList.remove('hatali');
           const n = noDuzelt(tr.querySelector('.t-no').value);
           const ad = tr.querySelector('.t-ad').value.trim().replace(/\s+/g, ' ');

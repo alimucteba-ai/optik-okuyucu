@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sınıf listesi okuma testi</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #f6f7f5; color: #1d2420; }
+    table { border-collapse: collapse; background: #fff; font-size: 13px; margin: 8px 0 20px; }
+    th, td { border: 1px solid #ccd; padding: 3px 6px; text-align: left; vertical-align: middle; }
+    td img { height: 28px; display: block; }
+    .ok { color: #1a7a45; font-weight: 700; }
+    .hata { color: #b3261e; font-weight: 700; }
+    canvas.kucuk { width: 220px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>Sınıf listesi okuma testi</h1>
+  <p>Gerçek örnek fotoğraflar (<code>tools/test-veri/*.jpg</code> + aynı adlı <code>.csv</code>) ve yapay el yazısı / basılı
+    listeler okunur, beklenen listeyle karşılaştırılır. <code>?yapay=0</code> yalnızca gerçek fotoğrafları, <code>?gercek=0</code> yalnızca yapayları dener.</p>
+  <p id="durum">Hazırlanıyor…</p>
+  <div id="ozet"></div>
+  <div id="sonuc"></div>
+  <script type="module" src="liste-test.js"></script>
+</body>
+</html>

@@ -4,3 +4,6 @@ desktop.ini
 .DS_Store
 .vscode/
 __pycache__/
+
+# Gerçek öğrenci adları içeren test fotoğrafları (depoya konmaz)
+tools/test-veri/

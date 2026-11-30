@@ -24,7 +24,7 @@ function betikYukle(src) {
 }
 
 /** Tesseract'ı ilk ihtiyaçta hazırlar (ilk seferde birkaç saniye sürer). */
-async function motor(ilerleme) {
+export async function motor(ilerleme) {
   if (!motorSozu) {
     motorSozu = (async () => {
       await betikYukle(`${KLASOR}tesseract.min.js`);
@@ -143,7 +143,7 @@ function cizgileriSil(cv, gri, ikili, t) {
  * Görüntünün eğiklik açısını bulup (yerinde) düzeltir. Açı, önce kâğıdın kenarlarından,
  * kâğıt bulunamazsa yazı bloğunun kapladığı alandan ölçülür. Döndürülen açı (derece) döner.
  */
-function duzelt(cv, gri, t) {
+export function duzelt(cv, gri, t, sadeceOlc = false) {
   const toplam = gri.cols * gri.rows;
   let aci = null;
   const esik = t(new cv.Mat());
@@ -193,10 +193,16 @@ function duzelt(cv, gri, t) {
   while (aci > 45) aci -= 90;
   while (aci < -45) aci += 90;
   if (Math.abs(aci) < 0.15 || Math.abs(aci) > 15) return 0; // ihmal edilebilir ya da güvenilmez
-  const merkez = new cv.Point(gri.cols / 2, gri.rows / 2);
-  const M = t(cv.getRotationMatrix2D(merkez, aci, 1));
-  cv.warpAffine(gri, gri, M, new cv.Size(gri.cols, gri.rows), cv.INTER_CUBIC, cv.BORDER_REPLICATE);
+  if (sadeceOlc) return aci;
+  dondur(cv, gri, aci, t);
   return aci;
+}
+
+/** Görüntüyü (yerinde) merkez etrafında döndürür. */
+export function dondur(cv, mat, aci, t) {
+  if (!aci) return;
+  const M = t(cv.getRotationMatrix2D(new cv.Point(mat.cols / 2, mat.rows / 2), aci, 1));
+  cv.warpAffine(mat, mat, M, new cv.Size(mat.cols, mat.rows), cv.INTER_CUBIC, cv.BORDER_REPLICATE);
 }
 
 /**

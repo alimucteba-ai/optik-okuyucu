@@ -24,6 +24,12 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 | `vendor/opencv.js` | Görüntü işleme kütüphanesi OpenCV.js 4.10 (resmî siteden, 10 MB) |
 | `ornekler/` | Deneme için örnek öğrenci listeleri ve örnek kâğıt fotoğrafları |
 | `tools/okuyucu-test.html` | Okuyucunun otomatik testi (yapay fotoğraflarla) |
+| `js/claude-liste.js` | Fotoğraftan sınıf listesini Claude API ile okur (tek online özellik; anahtar penceresi) |
+| `js/liste-oku.js` | İnternetsiz satır satır liste okuyucu (tablo yapısı, numara, ad soyad); fotoğraf şeritlerini üretir |
+| `js/rakam.js`, `js/rakam-model.js` | El yazısı rakam tanıyıcı (küçük yapay sinir ağı, internetsiz) |
+| `js/isimler.js` | Yaygın Türkçe ad/soyadlar: okunan isimdeki harf hatalarını düzeltir |
+| `tools/liste-test.html` | Liste okumanın otomatik testi: yapay el yazısı/basılı listeler + `tools/test-veri/` içindeki gerçek fotoğraflar (depoya konmaz) |
+| `tools/rakam-uret.html`, `tools/rakam_egit.py` | Rakam tanıyıcının eğitim verisini üretir ve eğitir (`js/rakam-model.js` yazılır) |
 | `js/layout.js` | Cevap kâğıdının ölçüleri. **Kâğıtlar basıldıktan sonra değiştirilmemeli.** |
 | `js/form-sheet.js` | Cevap kâğıdını çizer (4'lü ve 1'li düzen, kesim çizgileri) |
 | `js/pdf.js` | Kâğıdı 300 DPI PDF dosyasına dönüştürür (internetsiz) |
@@ -63,10 +69,15 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 - Aynı dosyayı tekrar aktarmak listeyi bozmaz: yeni numaralar eklenir, var olanların adı güncellenir.
 - Eski Excel biçimi (.xls) okunamaz; Excel'de "Farklı Kaydet → .xlsx" yapın.
 - Öğrenciye dokununca düzenleme penceresi açılır (numara, ad, soyad değiştirme veya silme).
-- **📷 Listeyi fotoğraftan oku:** basılı sınıf listesinin (ör. e-Okul çıktısı) fotoğrafı çekilir ya da galeriden seçilir.
-  Yazı tanıma (Tesseract, Türkçe, internetsiz) her satırdan okul no, ad ve soyadı çıkarır; sıra no, TC kimlik no,
-  cinsiyet sütunu ve başlıklar atlanır. Sonuç **düzenlenebilir bir tabloda** gösterilir: satırlar düzeltilir, silinir
-  ya da eklenir, sonra aktarılır. Yazı tanıma hata yapabilir; aktarmadan önce mutlaka kontrol edin.
+- **📷 Listeyi fotoğraftan oku (online, Claude API):** basılı ya da **elle yazılmış** sınıf listesinin fotoğrafı
+  Claude yapay zekâsıyla okunur (`js/claude-liste.js`). Uygulamada internete bağlanan **tek** işlem budur; geri kalan her şey
+  internetsiz çalışır.
+  - İlk kullanımda öğretmenin kendi **Anthropic API anahtarı** ve fotoğrafın (öğrenci ad/numaralarıyla) Anthropic'e
+    gönderileceğine dair **onayı** istenir. Anahtar yalnızca cihazda (tarayıcı deposu) durur, yedeğe girmez; Ayarlar'dan
+    değiştirilir ya da silinir. Anahtar girmek istemeyen öğretmen listeyi **Dosyadan aktar** (Excel/CSV) ya da **Elle ekle** ile girer.
+  - Okunan liste **düzenlenebilir bir tabloda** gösterilir. Her satırın üstünde fotoğraftaki hâli vardır; bu şeritleri
+    internetsiz okuyucu (`js/liste-oku.js`) hazırlar. Yapay zekânın emin olmadığı satırlar sarıdır. Aktarmadan önce kontrol edin.
+  - İnternet yoksa, anahtar geçersizse ya da kredi bittiyse anlaşılır bir uyarı çıkar; geçersiz anahtarda anahtar penceresi yeniden açılır.
 
 Örnek dosyalar: `ornekler/ornek-8A.xlsx` (düzgün liste), `ornekler/ornek-8B.csv` (bilerek 3 hatalı satır içerir).
 
