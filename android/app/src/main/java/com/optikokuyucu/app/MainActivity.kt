@@ -539,6 +539,10 @@ class MainActivity : AppCompatActivity() {
         listOf("fotograflar", "paylas").forEach { ad ->
             File(cacheDir, ad).listFiles()?.forEach { if (it.lastModified() < sinir) it.deleteRecursively() }
         }
+        // Önceki sürümlerden kalan yeniden sıkıştırılmış varlıklar (bkz. WebVarlikYukleyici)
+        File(cacheDir, "gz-varliklar").listFiles()?.forEach {
+            if (it.name != BuildConfig.VERSION_CODE.toString()) it.deleteRecursively()
+        }
     }
 
     /** Çok eski "Android System WebView" sürümlerinde uygulama düzgün çalışmaz; güncellemeyi önerir. */

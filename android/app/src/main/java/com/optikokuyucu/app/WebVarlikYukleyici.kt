@@ -4,7 +4,12 @@ import android.content.Context
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * Web uygulamasının dosyalarını APK içindeki assets/www klasöründen verir.
@@ -21,7 +26,7 @@ class WebVarlikYukleyici(private val context: Context) : WebViewAssetLoader.Path
         if (yol.split('/').any { it == ".." }) return bulunamadi()
 
         return try {
-            val akis = context.assets.open("www/$yol")
+            val akis = varlikAc(yol)
             val tur = mimeTuru(yol)
             val karakterSeti = if (metinMi(tur)) "utf-8" else null
             WebResourceResponse(tur, karakterSeti, akis).apply {
@@ -33,6 +38,32 @@ class WebVarlikYukleyici(private val context: Context) : WebViewAssetLoader.Path
         } catch (e: IOException) {
             bulunamadi()
         }
+    }
+
+    /**
+     * Android derleyicisi APK'ya koyarken ".gz" dosyalarını açıp uzantısını siler
+     * (ör. vendor/tesseract/tur.traineddata.gz → tur.traineddata). Sayfa yine ".gz" adıyla ve sıkıştırılmış
+     * içerik beklediği için dosya bir kez yeniden sıkıştırılıp önbelleğe yazılır, sonra oradan verilir.
+     */
+    private fun varlikAc(yol: String): InputStream {
+        try {
+            return context.assets.open("www/$yol")
+        } catch (e: IOException) {
+            if (!yol.endsWith(".gz")) throw e
+        }
+        // Sürüm numarasıyla ayrılır: uygulama güncellenince eski önbellek kullanılmaz (MainActivity eskisini siler).
+        val hedef = File(context.cacheDir, "gz-varliklar/${BuildConfig.VERSION_CODE}/$yol")
+        synchronized(this) {
+            if (!hedef.exists() || hedef.length() == 0L) {
+                hedef.parentFile?.mkdirs()
+                val gecici = File(hedef.path + ".yaziliyor")
+                context.assets.open("www/${yol.removeSuffix(".gz")}").use { giris ->
+                    GZIPOutputStream(FileOutputStream(gecici)).use { giris.copyTo(it) }
+                }
+                if (!gecici.renameTo(hedef)) throw IOException("Önbelleğe yazılamadı: $yol")
+            }
+        }
+        return FileInputStream(hedef)
     }
 
     private fun bulunamadi() = WebResourceResponse(
