@@ -113,7 +113,7 @@ async function sonucuCiz(kart, s, dosyaAdi) {
     <details class="gorsel-ac">
       <summary>Okunan kâğıdı göster</summary>
     </details>
-    <p class="muted small">Puanlama, sınav ve cevap anahtarı eklendiğinde yapılacak. Bu sonuç henüz kaydedilmiyor.</p>`;
+    <p class="muted small">Bu bir deneme okumasıdır, kaydedilmez ve puanlanmaz. Puanlamak için <a href="#/tara">Tara</a> sekmesinden bir sınav seçin.</p>`;
   s.gorsel.className = 'okunan-gorsel';
   kart.querySelector('.gorsel-ac').append(s.gorsel);
 }

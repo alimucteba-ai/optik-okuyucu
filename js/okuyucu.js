@@ -28,6 +28,11 @@ export const ESIKLER = {
   enCok: 0.4,
   ikinciOran: 0.6,    // en koyu baloncuğun en az %60'ı kadar koyu olan ikinci baloncuk "çift işaret" sayılır
   supheliBant: 0.35,  // eşiğe bu oranda yakın kararlar "şüpheli" olarak işaretlenir
+  // Baloncuk doluluğu nasıl ölçülür: 'normal' | 'uyarlamali' | 'karma' (bkz. dolulukOlcer).
+  // 42 yapay kâğıtlık zor ışık testinde (sert gölge, parlama, karanlık oda, silgi izi):
+  //   normal 778/800 · uyarlamalı 798/800 · karma 838/840 (en iyi; silgi izlerini de doğru ayırıyor)
+  olcum: 'karma',
+  uyarlamaliC: 45,    // uyarlamalı eşik: piksel, çevre ortalamasından bu kadar (0-255) koyuysa "koyu" sayılır
 };
 
 export class OkumaHatasi extends Error {
@@ -291,6 +296,13 @@ export async function kagitOku(tuval) {
 
     // Gölge dengeleme: her pikseli çevresindeki en açık değere (kâğıt rengine) böl.
     const normal = t(golgeDengele(cv, duz, t));
+    // Uyarlamalı eşikleme: her piksel, yakın çevresinin (≈13 mm) ortalamasıyla karşılaştırılır.
+    // Işık/gölge/parlama bölgeden bölgeye değişse de kalem izi kendi çevresine göre koyu kalır.
+    const uyarlamali = t(new cv.Mat());
+    const yumusak = t(new cv.Mat());
+    cv.GaussianBlur(duz, yumusak, new cv.Size(3, 3), 0);
+    cv.adaptiveThreshold(yumusak, uyarlamali, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV,
+      (Math.round(13 * OLCEK) | 1), ESIKLER.uyarlamaliC);
 
     // Yön kontrolü
     const yi = DUZEN.yonIsareti;
@@ -304,13 +316,15 @@ export async function kagitOku(tuval) {
       gecici.copyTo(normal);
       cv.rotate(duzRenkli, gecici, cv.ROTATE_180);
       gecici.copyTo(duzRenkli);
+      cv.rotate(uyarlamali, gecici, cv.ROTATE_180);
+      gecici.copyTo(uyarlamali);
     }
     if (Math.max(yonNormal, yonTers) < 0.35) {
       throw new OkumaHatasi('Kâğıt tanınamadı (yön işareti yok).',
         'Bu uygulamanın cevap kâğıdını kullandığınızdan ve 4\'lü sayfayı kestiğinizden emin olun. Fotoğrafta tek bir kâğıt olsun.');
     }
 
-    const sonuc = sonucOlustur(normal);
+    const sonuc = sonucOlustur(normal, uyarlamali);
     sonuc.ters = ters;
     sonuc.gorsel = gorselCiz(cv, duzRenkli, sonuc);
     return sonuc;
@@ -369,11 +383,28 @@ function grupKarari(koyuluklar, taban, esik) {
   return { secilen, durum: secilen.length === 1 ? 'tamam' : 'coklu', supheli };
 }
 
-function sonucOlustur(normal) {
+/**
+ * Bir baloncuğun "doluluk" ölçüsü (0-1). ESIKLER.olcum'a göre:
+ *  'normal'     : gölge dengelenmiş görüntüde ortalama koyuluk
+ *  'uyarlamali' : uyarlamalı eşiklemede "çevresinden belirgin koyu" piksellerin oranı
+ *  'karma'      : ikisinin ortalaması
+ */
+function dolulukOlcer(normal, uyarlamali) {
   const ic = 0.62; // baloncuğun çerçevesine değmeden içini ölç
-  const noKoyu = DUZEN.ogrenciNo.map((sutun) => sutun.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic)));
-  const cevapKoyu = DUZEN.sorular.map((s) => s.baloncuklar.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic)));
-  const kitapcikKoyu = DUZEN.kitapcik.baloncuklar.map((b) => bolgeKoyulugu(normal, b.x, b.y, b.r * ic));
+  return (b) => {
+    const r = b.r * ic;
+    const n = bolgeKoyulugu(normal, b.x, b.y, r);
+    if (ESIKLER.olcum === 'normal' || !uyarlamali) return n;
+    const u = 1 - bolgeKoyulugu(uyarlamali, b.x, b.y, r); // ters ikili: 255 = koyu piksel
+    return ESIKLER.olcum === 'uyarlamali' ? u : (n + u) / 2;
+  };
+}
+
+function sonucOlustur(normal, uyarlamali) {
+  const olc = dolulukOlcer(normal, uyarlamali);
+  const noKoyu = DUZEN.ogrenciNo.map((sutun) => sutun.map(olc));
+  const cevapKoyu = DUZEN.sorular.map((s) => s.baloncuklar.map(olc));
+  const kitapcikKoyu = DUZEN.kitapcik.baloncuklar.map(olc);
   // Taban: boş baloncukların tipik koyuluğu (içindeki gri harf/rakam yüzünden 0 değildir)
   const taban = ortanca([...noKoyu.flat(), ...cevapKoyu.flat(), ...kitapcikKoyu]);
 

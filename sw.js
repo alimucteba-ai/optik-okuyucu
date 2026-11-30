@@ -1,6 +1,6 @@
 // Service worker: uygulamanın internetsiz çalışmasını sağlar.
 // Yeni bir sürüm yayınladığınızda SURUM değerini bir artırın.
-const SURUM = 'v9';
+const SURUM = 'v10';
 const ONBELLEK = `optik-${SURUM}`;
 
 const KABUK = [
@@ -50,7 +50,9 @@ const KABUK = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(ONBELLEK).then((c) => c.addAll(KABUK)));
+  // cache: 'reload' → tarayıcının HTTP önbelleği atlanır. Aksi hâlde (GitHub Pages dosyaları 10 dk
+  // önbellekte tutulabilir diye işaretler) yeni sürümün önbelleğine eski dosyalar karışabilirdi.
+  e.waitUntil(caches.open(ONBELLEK).then((c) => c.addAll(KABUK.map((u) => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -82,8 +84,13 @@ self.addEventListener('fetch', (e) => {
   }
 
   // Diğer dosyalar: önce internetten (güncel kalsın), internet yoksa önbellekten.
+  // cache: 'no-cache' → her seferinde sunucuya "değişti mi?" diye sorulur (değişmediyse 304, çok küçük);
+  // böylece yeni sürüm yayınlanınca eski ve yeni dosyalar karışmaz.
+  const ag = istek.mode === 'navigate'
+    ? fetch(istek.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(istek, { cache: 'no-cache' });
   e.respondWith(
-    fetch(istek)
+    ag
       .then((yanit) => {
         if (yanit.ok) {
           const kopya = yanit.clone();

@@ -1,7 +1,15 @@
 // Okuyucu için otomatik test: yapay "telefon fotoğrafları" üretir ve okutur.
 import { sayfaSvg } from '../js/form-sheet.js';
 import { formDuzeni, FORM, KAGIT } from '../js/layout.js';
-import { kagitOku, opencvYukle, dosyadanTuval } from '../js/okuyucu.js';
+import { kagitOku, opencvYukle, dosyadanTuval, ESIKLER } from '../js/okuyucu.js';
+
+// Adres çubuğundan ölçüm yöntemi denenebilir: ?olcum=normal|uyarlamali|karma&c=20
+{
+  const p = new URLSearchParams(location.search);
+  if (p.get('olcum')) ESIKLER.olcum = p.get('olcum');
+  if (p.get('c')) ESIKLER.uyarlamaliC = Number(p.get('c'));
+}
+window.ESIKLER = ESIKLER;
 
 const DUZEN = formDuzeni();
 const durumEl = document.getElementById('durum');
@@ -113,6 +121,33 @@ async function yapayFoto(cv, o) {
     fctx.fillRect(0, 0, FW, FH);
     fctx.globalCompositeOperation = 'source-over';
   }
+  // Sert kenarlı gölge (ör. elin ya da telefonun gölgesi): cevapların üstünden çapraz geçen keskin sınır
+  if (o.sertGolge) {
+    fctx.globalCompositeOperation = 'multiply';
+    fctx.fillStyle = `rgb(${255 - o.sertGolge},${255 - o.sertGolge},${255 - o.sertGolge})`;
+    fctx.beginPath();
+    fctx.moveTo(FW * 0.35, 0); fctx.lineTo(FW, 0); fctx.lineTo(FW, FH * 0.55); fctx.lineTo(FW * 0.1, FH);
+    fctx.lineTo(0, FH); fctx.lineTo(0, FH * 0.75);
+    fctx.closePath();
+    fctx.fill();
+    fctx.globalCompositeOperation = 'source-over';
+  }
+  // Genel karanlık ortam
+  if (o.karanlik) {
+    fctx.globalCompositeOperation = 'multiply';
+    const v = Math.round(255 * (1 - o.karanlik));
+    fctx.fillStyle = `rgb(${v},${v},${v})`;
+    fctx.fillRect(0, 0, FW, FH);
+    fctx.globalCompositeOperation = 'source-over';
+  }
+  // Parlama: bir bölgede aşırı aydınlık (lamba yansıması)
+  if (o.parlama) {
+    const r = fctx.createRadialGradient(FW * 0.62, FH * 0.45, 5, FW * 0.62, FH * 0.45, FW * 0.3);
+    r.addColorStop(0, `rgba(255,255,255,${o.parlama})`);
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    fctx.fillStyle = r;
+    fctx.fillRect(0, 0, FW, FH);
+  }
   // Sıcak renk tonu (sarı ışık)
   fctx.globalCompositeOperation = 'multiply';
   fctx.fillStyle = 'rgb(255,246,228)';
@@ -170,6 +205,12 @@ const DURUMLAR = [
   { ad: 'Bulanık', o: { bulanik: 2.5, egiklik: 0.05 } },
   { ad: 'Yatay fotoğraf', o: { genislik: 2000, yukseklik: 1500, doluluk: 0.85, egiklik: 0.05 } },
   { ad: 'Numarada boş hane', o: { egiklik: 0.05 }, s: { bosHane: true } },
+  { ad: 'Sert kenarlı gölge', o: { sertGolge: 130, egiklik: 0.05 } },
+  { ad: 'Çok koyu sert gölge', o: { sertGolge: 175, egiklik: 0.04 } },
+  { ad: 'Karanlık ortam', o: { karanlik: 0.55, gurultu: 12, egiklik: 0.05 } },
+  { ad: 'Parlama', o: { parlama: 0.75, egiklik: 0.05 } },
+  { ad: 'Karanlık oda + açık kalem', o: { karanlik: 0.6, kalem: 0.5, gurultu: 10, egiklik: 0.05 } },
+  { ad: 'Gölge + parlama + açık kalem', o: { sertGolge: 120, parlama: 0.6, kalem: 0.6, egiklik: 0.06, gurultu: 10 } },
   { ad: 'Hepsi bir arada', o: { egiklik: 0.1, golge: 90, kalem: 0.65, bulanik: 1.5, gurultu: 10, doluluk: 0.55 } },
 ];
 

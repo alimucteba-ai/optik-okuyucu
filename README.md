@@ -142,7 +142,10 @@ Sınav sayfasında **📊 Rapor ve Excel**:
 
 1. Dört köşe karesini bulur, kâğıdı düzleştirir (eğik çekim sorun olmaz).
 2. Sol üstteki küçük kareye bakarak ters çekilmiş kâğıdı çevirir.
-3. Gölgeyi dengeler, her baloncuğun koyuluğunu ölçer.
+3. Her baloncuğun doluluğunu ışığa dayanıklı iki ölçümün ortalamasıyla bulur:
+   **uyarlamalı eşikleme** (her piksel kendi ≈13 mm'lik çevresinin ortalamasıyla karşılaştırılır; sert gölge,
+   parlama ve karanlık ortamda da çalışır) ve **gölge dengeleme** (her piksel çevresindeki kâğıt rengine bölünür;
+   silgi izlerini gerçek işaretten iyi ayırır).
 4. Eşiği öğrencinin kendi kalemine göre ayarlar: silgi izleri işaret sayılmaz, açık renk kalem de okunur.
 5. Okul numarasını sınıf listelerinde arayıp öğrencinin adını gösterir.
 
@@ -150,8 +153,11 @@ Renkler: yeşil = okunan işaret, turuncu = çift işaret, sarı çerçeve = emi
 
 **Otomatik test:** `baslat.bat` açıkken tarayıcıda `http://localhost:8080/tools/okuyucu-test.html?tekrar=4`
 adresine gidin. Eğik, ters, gölgeli, uzaktan, bulanık, açık kalemli ve silgi izli 15 farklı durumda
-yapay fotoğraflar üretilip okunur. Son çalıştırmada (kitapçık alanı eklendikten sonra): 45 kâğıt,
-900/900 soru, 45/45 öğrenci numarası ve kitapçık doğru.
+yapay fotoğraflar üretilip okunur. 21 durum vardır; sert kenarlı ve çok koyu gölge, parlama, karanlık oda,
+açık kalem ve kötü silinmiş izler dahil. Son çalıştırmada (`?tekrar=4`, 84 kâğıt): 1671/1680 soru (%99,5) ve
+83/84 öğrenci numarası doğru; hataların tamamı bilerek aşırı zorlaştırılmış iki durumda (çok koyu sert gölge;
+gölge + parlama + açık kalem birlikte) ve çift işaret ya da okunamayan numara olarak görünür hâlde.
+Ölçüm yöntemi adres çubuğundan karşılaştırılabilir: `?olcum=normal|uyarlamali|karma&c=45`.
 
 Örnek fotoğraflar (`ornekler/ornek-foto-1..3.jpg`) `ornek-8A.xlsx` listesindeki öğrencilere aittir:
 1. fotoğraf eğik çekilmiş, 2. fotoğraf ters ve gölgeli, 3. fotoğrafta çift işaret ve silgi izi var.
