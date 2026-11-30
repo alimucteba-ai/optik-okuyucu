@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tema_yesil">#1F6F5C</color>
+    <color name="arka_plan">#F6F7F5</color>
+    <color name="ikon_arka">#1F6F5C</color>
+
+    <style name="Tema.Optik" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/tema_yesil</item>
+        <item name="colorPrimaryDark">@color/tema_yesil</item>
+        <item name="colorAccent">@color/tema_yesil</item>
+        <item name="android:windowBackground">@color/arka_plan</item>
+        <item name="android:statusBarColor">@color/tema_yesil</item>
+        <item name="android:navigationBarColor">@color/tema_yesil</item>
+    </style>
+</resources>

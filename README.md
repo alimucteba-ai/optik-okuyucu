@@ -31,6 +31,8 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 | `manifest.webmanifest`, `icons/` | "Ana ekrana ekle" için gereken bilgiler ve ikonlar |
 | `tools/make_icons.py` | İkonları yeniden üretir |
 | `baslat.bat` | Bilgisayarda çift tıklayınca uygulamayı açar |
+| `js/android.js` | Android uygulamasında indirme, paylaşma, yazdırma ve geri tuşunu telefona bağlar |
+| `android/` | Android uygulaması (APK) projesi — ayrıntılar `android/README.md` |
 
 ## Bilgisayarda deneme
 
@@ -153,6 +155,7 @@ yapay fotoğraflar üretilip okunur. Son çalıştırmada (kitapçık alanı ekl
 - [ ] **Aşama 4:** Kamerayla canlı okuma
 - [ ] **Aşama 5:** Sonuçlar, soru analizi ve Excel'e aktarma
 - [ ] **Aşama 6:** İnternete yükleme (GitHub Pages / Netlify) ve telefona kurulum
+- [x] **Android uygulaması:** aynı kod APK olarak telefona kurulur (`android/README.md`)
 
 ## İnternete yükleme (kısa özet; ayrıntısı Aşama 6'da)
 
@@ -160,3 +163,8 @@ Telefon kamerası yalnızca **https** adreslerinde çalışır. Bu yüzden uygul
 
 - **Netlify (en kolay):** app.netlify.com/drop adresine girip `optik-okuyucu` klasörünü sürükleyip bırakın. Size `https://...netlify.app` adresi verilir.
 - **GitHub Pages:** GitHub'da bir depo açın, bu klasörün içindekileri yükleyin, *Settings → Pages* bölümünden "main" dalını seçin. Adres `https://kullaniciadi.github.io/depo-adi/` olur.
+
+## Android uygulaması
+
+Uygulama ayrıca Android telefona kurulan bir APK olarak da derlenebilir (internet ve https gerekmez).
+Nasıl alınacağı ve kurulacağı: [`android/README.md`](android/README.md).

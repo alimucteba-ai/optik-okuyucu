@@ -58,7 +58,8 @@ window.addEventListener('hashchange', git);
 git();
 
 // ---------- PWA: internetsiz çalışma ve "Uygulamayı yükle" düğmesi ----------
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// Android uygulamasında dosyalar zaten telefonda; service worker gerekmez (eski sürüm önbellekte kalmasın).
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.OptikAndroid) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker kaydedilemedi:', e));
 }
 

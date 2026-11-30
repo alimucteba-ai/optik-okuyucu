@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Kamerayla çekilen fotoğraflar (okutma için) -->
+    <cache-path name="fotograflar" path="fotograflar/" />
+    <!-- Paylaşılacak ya da kaydedilecek dosyalar -->
+    <cache-path name="paylas" path="paylas/" />
+    <!-- Android 9 ve öncesi: İndirilenler klasörüne kaydedilen dosyayı açmak için -->
+    <external-path name="indirilenler" path="Download/" />
+</paths>
