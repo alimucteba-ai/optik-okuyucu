@@ -31,13 +31,20 @@ jobs:
       - name: İmza anahtarını hazırla
         env:
           IMZA_P12: ${{ secrets.OPTIK_IMZA_P12 }}
+          IMZA_SIFRE: ${{ secrets.OPTIK_IMZA_SIFRE }}
         run: |
-          if [ -z "$IMZA_P12" ]; then
-            echo "::warning::OPTIK_IMZA_P12 gizli ayarı yok: APK geçici anahtarla imzalanacak ve telefondaki eski sürümün üzerine kurulamayacak."
+          if [ -z "$IMZA_P12" ] || [ -z "$IMZA_SIFRE" ]; then
+            echo "::warning::OPTIK_IMZA_P12 / OPTIK_IMZA_SIFRE gizli ayarı yok: APK geçici anahtarla imzalanacak ve telefondaki eski sürümün üzerine kurulamayacak."
             exit 0
           fi
           mkdir -p imza
           printf '%s' "$IMZA_P12" | base64 -d > imza/optik-deneme.p12
+          # Anahtarın dosyadaki adı (alias) oluşturan araca göre değişir: dosyadan okunur.
+          ADI=$(keytool -list -storetype PKCS12 -keystore imza/optik-deneme.p12 -storepass "$IMZA_SIFRE" \
+                | grep -i 'PrivateKeyEntry' | head -n 1 | cut -d, -f1)
+          if [ -z "$ADI" ]; then echo "İmza anahtarı okunamadı" >&2; exit 1; fi
+          echo "Anahtar adı: $ADI"
+          echo "OPTIK_IMZA_ADI=$ADI" >> "$GITHUB_ENV"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
