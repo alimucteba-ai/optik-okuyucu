@@ -556,3 +556,12 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
   .print-area svg { display: block; width: 210mm; height: 297mm; page-break-after: always; break-after: page; }
   .print-area svg:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* ---------- ZipGrade'den içe aktarma ---------- */
+.zg-baslik { margin: 0; align-items: flex-start; }
+.zg-baslik input { flex: none; margin-top: 2px; }
+.zg-govde { margin-top: 12px; }
+.zg-sinav .uyari, .zg-sinav .hata-yazi { margin-top: 10px; }
+.zg-sinav .tablo select { min-height: 34px; padding: 2px 6px; width: auto; }
+.mono { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.zg-ozet { margin: 8px 0; padding-left: 20px; }

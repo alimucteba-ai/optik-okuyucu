@@ -4,7 +4,8 @@
 //   siniflar   : { id, ad, olusturma }
 //   ogrenciler : { id, sinifId, no ("0058" gibi 4 haneli metin), ad, soyad }
 //   sinavlar   : { id, ad, tarih ("2026-11-30"), sinifId, kitapcikli,
-//                  anahtar: { A: ["A","C",...], B?: [...] }, puanlar: [1, 1, ...], olusturma }
+//                  anahtar: { A: ["A","C",...], B?: [...] }, puanlar: [1, 1, ...], olusturma,
+//                  kaynak?: { tur: 'zipgrade', imza, dosya, aktarma } (ZipGrade'den içe aktarıldıysa) }
 //   sonuclar   : { id, sinavId, ogrenciId (eşleşmediyse null), okunanNo ("0058" ya da "00?8"),
 //                  kitapcik ("A"/"B"/null), kitapcikOkunan, secimler (["A","","AB",...]),
 //                  okunanSecimler (ilk okuma; düzeltmeleri göstermek için), supheli ([bool]),
