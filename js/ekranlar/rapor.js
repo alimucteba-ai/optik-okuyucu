@@ -19,7 +19,8 @@ export default {
     const sinif = await sinifGetir(sinav.sinifId);
     const ogrenciler = sinif ? await ogrencileriGetir(sinif.id) : [];
     const rapor = raporHesapla(sinav, await sinavSonuclari(sinav.id), ogrenciler);
-    const { satirlar, ozet, analiz, kitapciklar } = rapor;
+    const { satirlar, ozet, analiz, kitapciklar, kazanimlar } = rapor;
+    const acikSorular = new Set();
     const ciftVar = satirlar.some((r) => r.coklu);
     let siralama = oku('raporSiralama', 'no');
     let analizKitapcik = 'A';
@@ -84,8 +85,28 @@ export default {
             <tbody id="analizGovde"></tbody>
           </table>
         </div>
-        <p class="muted small">Her hücre o şıkkı işaretleyen öğrenci sayısıdır; doğru şık yeşil gösterilir. Doğru yapılma oranı %40'ın altındaki sorular kırmızıdır.</p>
-      </div>`;
+        <p class="muted small">Her hücre o şıkkı işaretleyen öğrenci sayısıdır; doğru şık yeşil gösterilir. Doğru yapılma oranı %40'ın altındaki sorular kırmızıdır.
+        <b>Bir soruya dokunun:</b> hangi şıkkı hangi öğrencilerin işaretlediği açılır.</p>
+      </div>
+
+      ${kazanimlar.length ? `
+      <div class="card">
+        <h2>Kazanım analizi</h2>
+        <p class="muted small">En düşük başarılı kazanım en üstte. Bir kazanıma dokunun: o kazanımda hata yapan öğrenciler ve soru numaraları açılır.</p>
+        <div class="kazanim-liste">
+          ${kazanimlar.map((g) => `
+            <details class="kazanim-oge">
+              <summary>
+                <span class="kazanim-ad">${kacis(g.kazanim)}<span class="liste-alt">Soru ${g.sorular.join(', ')} · ${g.dogru} D · ${g.yanlis} Y · ${g.bos} B</span></span>
+                <span class="basari ${basariSinifi(g.yuzde)}"><span class="cubuk"><span style="width:${g.yuzde ?? 0}%"></span></span><span>${yuzdeYaz(g.yuzde)}</span></span>
+              </summary>
+              ${g.hataYapanlar.length ? `<ul class="kisi-liste">${g.hataYapanlar.map((h) => `
+                <li><span>${kacis(h.no)} ${kacis(h.ad)} ${kacis(h.soyad)}</span><span class="muted small">soru ${kacis(h.sorular.join(', '))}</span></li>`).join('')}</ul>`
+                : '<p class="tamam-yazi small">Bu kazanımda herkes doğru yaptı.</p>'}
+            </details>`).join('')}
+        </div>
+      </div>` : `
+      <p class="muted small">💡 Sınava soru kazanımlarını girerseniz (Sınavı düzenle → Kazanımlar) burada kazanım analizi ve öğrenci bazında kazanım hataları görünür.</p>`}`;
 
     const $ = (s) => icerik.querySelector(s);
 
@@ -93,7 +114,7 @@ export default {
       const liste = [...satirlar].sort((a, b) => (siralama === 'puan' ? b.puan - a.puan || a.no.localeCompare(b.no) : a.no.localeCompare(b.no)));
       $('#ogrenciGovde').innerHTML = liste.map((r) => `
         <tr data-id="${r.sonucId}" tabindex="0">
-          <td>${kacis(r.no)}</td><td>${kacis(r.ad)} ${kacis(r.soyad)}</td>${sinav.kitapcikli ? `<td>${r.kitapcik}</td>` : ''}
+          <td>${kacis(r.no)}</td><td><a class="kisi-link" href="#/ogrenci/${r.ogrenciId}">${kacis(r.ad)} ${kacis(r.soyad)}</a></td>${sinav.kitapcikli ? `<td>${r.kitapcik}</td>` : ''}
           <td class="sag">${r.dogru}</td><td class="sag">${r.yanlis}</td><td class="sag">${r.bos}</td>${ciftVar ? `<td class="sag">${r.coklu}</td>` : ''}${ozet.netVar ? `<td class="sag">${puanYaz(r.net)}</td>` : ''}
           <td class="sag"><b>${puanYaz(r.puan)}</b></td><td class="sag">${puanYaz(r.yuzde)}</td>
         </tr>`).join('');
@@ -105,16 +126,28 @@ export default {
       $('#analizNot').textContent = sinav.kitapcikli
         ? `${analizKitapcik} kitapçığı: ${a.ogrenciSayisi} öğrenci. Kitapçıklarda soru sırası farklı olduğu için ayrı gösterilir.`
         : `${a.ogrenciSayisi} öğrenci.`;
+      const kisiYaz = (liste) => (liste?.length
+        ? liste.map((k) => `<a href="#/ogrenci/${k.ogrenciId}">${kacis(k.ad)} ${kacis(k.soyad)}</a>`).join(', ')
+        : '<span class="muted">—</span>');
+      const kimDetay = (s) => `
+        <tr class="kim-satir"><td colspan="${FORM.harfler.length + 4}">
+          ${s.kazanim ? `<p class="small"><b>Kazanım:</b> ${kacis(s.kazanim)}</p>` : ''}
+          <dl class="kim-liste">
+            ${FORM.harfler.map((h) => `<dt class="${h === s.dogruCevap ? 'dogru-sik' : ''}">${h}${h === s.dogruCevap ? ' ✓' : ''} (${s.sayi[h]})</dt><dd>${kisiYaz(s.kisiler[h])}</dd>`).join('')}
+            <dt>Boş (${s.bos})</dt><dd>${kisiYaz(s.kisiler.bos)}</dd>
+            ${s.coklu ? `<dt>Çift (${s.coklu})</dt><dd>${kisiYaz(s.kisiler.coklu)}</dd>` : ''}
+          </dl>
+        </td></tr>`;
       $('#analizGovde').innerHTML = a.sorular.map((s) => `
-        <tr>
-          <td><b>${s.no}</b></td>
+        <tr class="soru-satir${acikSorular.has(s.no) ? ' acik' : ''}" data-soru="${s.no}" tabindex="0" aria-expanded="${acikSorular.has(s.no)}">
+          <td><b>${s.no}</b> <span class="ac-ok" aria-hidden="true">▾</span></td>
           ${FORM.harfler.map((h) => `<td class="sag${h === s.dogruCevap ? ' dogru-sik' : ''}">${s.sayi[h]}</td>`).join('')}
           <td class="sag">${s.bos}</td><td class="sag">${s.coklu}</td>
           <td class="basari ${basariSinifi(s.dogruYuzde)}">
             <span class="cubuk"><span style="width:${s.dogruYuzde ?? 0}%"></span></span>
             <span>${yuzdeYaz(s.dogruYuzde)}</span>
           </td>
-        </tr>`).join('');
+        </tr>${acikSorular.has(s.no) ? kimDetay(s) : ''}`).join('');
       $('#analizKitapcik')?.querySelectorAll('button').forEach((b) => b.classList.toggle('secili', b.dataset.k === analizKitapcik));
     };
 
@@ -132,9 +165,22 @@ export default {
       const k = e.target.closest('button')?.dataset.k;
       if (!k) return;
       analizKitapcik = k;
+      acikSorular.clear();
       analizTablosu();
     });
+    const soruAc = (e) => {
+      if (e.target.closest('a')) return;
+      const tr = e.target.closest('tr[data-soru]');
+      if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      const no = Number(tr.dataset.soru);
+      if (acikSorular.has(no)) acikSorular.delete(no); else acikSorular.add(no);
+      analizTablosu();
+    };
+    $('#analizGovde').addEventListener('click', soruAc);
+    $('#analizGovde').addEventListener('keydown', soruAc);
     $('#ogrenciGovde').addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
       const tr = e.target.closest('tr[data-id]');
       if (tr) location.hash = `#/sonuc/${tr.dataset.id}`;
     });

@@ -14,7 +14,8 @@ export default {
     const ogrenciler = await ogrencileriGetir(sinav.sinifId);
     icerik.innerHTML = `
       <a class="geri" href="#/sinav/${sinav.id}">‹ ${sinav.ad.replace(/</g, '&lt;')}</a>
-      <div class="card sonuc-panel" id="panel"></div>`;
+      <div class="card sonuc-panel" id="panel"></div>
+      <a class="btn btn-secondary" id="ogrenciSayfa" href="#/ogrenci/${kayit.ogrenciId}" ${kayit.ogrenciId == null ? 'hidden' : ''}>👤 Öğrencinin bütün sınavları ve kazanımları</a>`;
     await sonucPaneli(icerik.querySelector('#panel'), {
       sinav, kayit, ogrenciler, mod: 'detay',
       olaylar: { silindi: () => { location.hash = `#/sinav/${sinav.id}`; } },

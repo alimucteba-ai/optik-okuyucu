@@ -49,11 +49,14 @@ export default {
         ${ogrenciler.length > 8 ? `<input class="arama" id="ara" type="search" placeholder="Ad veya numara ile ara" aria-label="Öğrenci ara">` : ''}
         <div class="liste" id="liste">
           ${ogrenciler.map((o) => `
-            <button class="liste-oge" data-id="${o.id}" data-ara="${kacis(`${o.no} ${o.ad} ${o.soyad}`.toLocaleLowerCase('tr'))}">
-              <span class="no-rozet">${kacis(o.no)}</span>
-              <span class="liste-ana">${kacis(o.ad)} ${kacis(o.soyad)}</span>
-              <span class="ok" aria-hidden="true">›</span>
-            </button>`).join('')}
+            <div class="liste-oge ogrenci-oge" data-ara="${kacis(`${o.no} ${o.ad} ${o.soyad}`.toLocaleLowerCase('tr'))}">
+              <a class="ogrenci-link" href="#/ogrenci/${o.id}">
+                <span class="no-rozet">${kacis(o.no)}</span>
+                <span class="liste-ana">${kacis(o.ad)} ${kacis(o.soyad)}</span>
+                <span class="ok" aria-hidden="true">›</span>
+              </a>
+              <button class="ikon-btn" type="button" data-duzenle="${o.id}" title="Düzenle" aria-label="${kacis(o.ad)} ${kacis(o.soyad)} bilgilerini düzenle">✏️</button>
+            </div>`).join('')}
         </div>` : `
         <div class="card empty">
           <div class="big" aria-hidden="true">👩‍🎓</div>
@@ -122,8 +125,8 @@ export default {
     };
 
     icerik.querySelector('#ekleBtn').addEventListener('click', () => duzenle(null));
-    icerik.querySelectorAll('#liste .liste-oge').forEach((b) => {
-      b.addEventListener('click', () => duzenle(ogrenciler.find((o) => o.id === Number(b.dataset.id))));
+    icerik.querySelectorAll('#liste [data-duzenle]').forEach((b) => {
+      b.addEventListener('click', () => duzenle(ogrenciler.find((o) => o.id === Number(b.dataset.duzenle))));
     });
 
     // ----- Dosyadan aktar -----

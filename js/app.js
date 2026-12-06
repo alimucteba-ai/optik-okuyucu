@@ -12,6 +12,7 @@ import sonucEkrani from './ekranlar/sonuc.js';
 import raporEkrani from './ekranlar/rapor.js';
 import ayarlarEkrani from './ekranlar/ayarlar.js';
 import zipgradeEkrani from './ekranlar/zipgrade.js';
+import ogrenciEkrani from './ekranlar/ogrenci.js';
 
 const icerik = document.getElementById('icerik');
 const baslik = document.getElementById('baslik');
@@ -25,6 +26,7 @@ const ekranlar = {
   'sinav-duzenle': { ...sinavDuzenleEkrani, sekme: 'sinavlar' },
   siniflar: { ...siniflarEkrani, sekme: 'siniflar' },
   sinif: { ...sinifEkrani, sekme: 'siniflar' },
+  ogrenci: { ...ogrenciEkrani, sekme: 'siniflar' },
   tara: { ...okutSecEkrani, sekme: 'tara' },
   okut: { ...okutEkrani, sekme: 'tara' },
   dene: { ...taraEkrani, sekme: 'tara' },

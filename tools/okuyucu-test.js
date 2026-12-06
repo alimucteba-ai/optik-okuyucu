@@ -8,6 +8,7 @@ import { kagitOku, opencvYukle, dosyadanTuval, ESIKLER } from '../js/okuyucu.js'
   const p = new URLSearchParams(location.search);
   if (p.get('olcum')) ESIKLER.olcum = p.get('olcum');
   if (p.get('c')) ESIKLER.uyarlamaliC = Number(p.get('c'));
+  if (p.get('hizala')) ESIKLER.hizala = p.get('hizala') !== '0';
 }
 window.ESIKLER = ESIKLER;
 
@@ -100,6 +101,32 @@ async function yapayFoto(cv, o) {
   const src = cv.imread(kagit);
   const dst = new cv.Mat();
   cv.warpPerspective(src, dst, M, new cv.Size(FW, FH), cv.INTER_AREA, cv.BORDER_CONSTANT, new cv.Scalar(96, 78, 60, 255));
+  // Gerçek telefon fotoğrafında köşelerden hesaplanan perspektif tam oturmaz:
+  //  mercek : objektifin fıçı bozulması (kenarların ortası dışarı şişer)
+  //  kivrim : kâğıt masada düz durmaz; sağ kenarın ortası kalkık/kıvrık (köşeler düz)
+  if (o.mercek || o.kivrim) {
+    const mx = new cv.Mat(FH, FW, cv.CV_32FC1), my = new cv.Mat(FH, FW, cv.CV_32FC1);
+    const ax = mx.data32F, ay = my.data32F;
+    const cx = FW / 2, cy = FH / 2, R = Math.max(FW, FH) / 2;
+    for (let y = 0; y < FH; y++) {
+      for (let x = 0; x < FW; x++) {
+        let sx = x, sy = y;
+        if (o.mercek) {
+          const nx = (x - cx) / R, ny = (y - cy) / R, f = 1 + o.mercek * (nx * nx + ny * ny);
+          sx = cx + (x - cx) * f; sy = cy + (y - cy) * f;
+        }
+        if (o.kivrim) {
+          const u = Math.min(1, Math.max(0, (x - ox) / kw)), v = Math.min(1, Math.max(0, (y - oy) / kh));
+          sx -= o.kivrim * kw * u * u * Math.sin(Math.PI * v);
+        }
+        ax[y * FW + x] = sx; ay[y * FW + x] = sy;
+      }
+    }
+    const bukuk = new cv.Mat();
+    cv.remap(dst, bukuk, mx, my, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(96, 78, 60, 255));
+    bukuk.copyTo(dst);
+    [mx, my, bukuk].forEach((m) => m.delete());
+  }
   const foto = document.createElement('canvas');
   foto.width = FW; foto.height = FH;
   cv.imshow(foto, dst);
@@ -212,6 +239,9 @@ const DURUMLAR = [
   { ad: 'Karanlık oda + açık kalem', o: { karanlik: 0.6, kalem: 0.5, gurultu: 10, egiklik: 0.05 } },
   { ad: 'Gölge + parlama + açık kalem', o: { sertGolge: 120, parlama: 0.6, kalem: 0.6, egiklik: 0.06, gurultu: 10 } },
   { ad: 'Hepsi bir arada', o: { egiklik: 0.1, golge: 90, kalem: 0.65, bulanik: 1.5, gurultu: 10, doluluk: 0.55 } },
+  { ad: 'Mercek bozulması (fıçı)', o: { mercek: 0.1, egiklik: 0.05, doluluk: 0.9 } },
+  { ad: 'Kıvrık kâğıt (sağ kenar)', o: { kivrim: 0.03, egiklik: 0.04 } },
+  { ad: 'Kıvrık kâğıt + mercek', o: { kivrim: 0.025, mercek: 0.08, egiklik: 0.06, doluluk: 0.9 } },
 ];
 
 async function calistir() {

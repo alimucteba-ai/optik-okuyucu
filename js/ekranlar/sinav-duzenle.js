@@ -6,6 +6,8 @@ import { kacis, bugun, puanYaz, bildirim } from '../ui.js';
 import { anahtarIzgarasi } from './sinav.js';
 import { yaziOku, anahtarMetniCikar, gorselSec, ilerlemePenceresi } from '../ocr.js';
 import { dosyaSatirlari } from '../import.js';
+import { kazanimCoz, kazanimMetni } from '../kazanim.js';
+import { HAZIR_KAZANIMLAR, hazirBul } from '../kazanim-hazir.js';
 
 /** Anahtar kutusunun altındaki "fotoğraftan / dosyadan / yapıştır" düğmeleri. */
 function hizliYukleme(k) {
@@ -108,6 +110,32 @@ export default {
           <p class="muted small" id="kitapcikPuanNotu" hidden>Puanlar soru numarasına göredir; A ve B kitapçığında aynı numaralı soru aynı puanı alır.</p>
         </div>
 
+        <div class="card" id="kazanimKart">
+          <h2>Kazanımlar <span class="muted small">(isteğe bağlı)</span></h2>
+          <p class="muted small">Her satıra bir sorunun kazanımını yazın: <b>1. F.8.1.1.1 Mevsimlerin oluşumu</b>.
+          Aralık da yazabilirsiniz: <b>4-6: Işınların geliş açısı</b>. Aynı yazıyı taşıyan sorular aynı kazanım sayılır;
+          raporda ve öğrenci sayfasında hangi öğrencinin hangi kazanımda hata yaptığı görünür.</p>
+          <div id="hazirOneri"></div>
+          <div class="field">
+            <label for="hazirSec">Hazır listeden</label>
+            <select id="hazirSec">
+              <option value="">Seçin…</option>
+              ${HAZIR_KAZANIMLAR.map((h, i) => `<option value="${i}">${kacis(h.ad)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="sKazanimA" id="kazanimEtiketA">Kazanımlar</label>
+            <textarea id="sKazanimA" rows="6" autocomplete="off" spellcheck="false"
+              placeholder="1. F.8.1.1.1 Mevsimler: Eksen eğikliği&#10;2. F.8.1.1.1 Mevsimler: Gece-gündüz süreleri&#10;...">${kacis(sinav?.kazanimlar?.A ? kazanimMetni(sinav.kazanimlar.A) : '')}</textarea>
+            <div id="kazanimGeriA" class="anahtar-geri"></div>
+          </div>
+          <div class="field" id="kazanimAlanB" hidden>
+            <label for="sKazanimB">B kitapçığı kazanımları <span class="muted small">(boşsa A'nınki kullanılır)</span></label>
+            <textarea id="sKazanimB" rows="4" autocomplete="off" spellcheck="false">${kacis(sinav?.kazanimlar?.B ? kazanimMetni(sinav.kazanimlar.B) : '')}</textarea>
+            <div id="kazanimGeriB" class="anahtar-geri"></div>
+          </div>
+        </div>
+
         <div class="card" id="yanlisKart">
           <h2>Yanlış cevaplar</h2>
           <div class="secenekler" role="radiogroup" aria-label="Yanlış cevapların değerlendirilmesi">
@@ -186,7 +214,55 @@ export default {
       $('#puanKart').hidden = n === 0;
       geriBildirim('#geriA', a);
       if (kitapcikli()) geriBildirim('#geriB', coz('#sAnahtarB'), n || null);
+      kazanimGuncelle(n);
     };
+
+    // ----- Kazanımlar -----
+    const kazanimGeri = (alan, hedef, n) => {
+      const el = $(hedef);
+      const metin = $(alan).value.trim();
+      if (!metin) { el.innerHTML = ''; return; }
+      if (!n) { el.innerHTML = '<p class="muted small">Önce cevap anahtarını girin.</p>'; return; }
+      const { kazanimlar, hatalar } = kazanimCoz(metin, n);
+      const dolu = kazanimlar.filter(Boolean).length;
+      const farkli = new Set(kazanimlar.filter(Boolean)).size;
+      el.innerHTML = hatalar.length
+        ? `<ul class="hata-liste">${hatalar.map((h) => `<li>${kacis(h)}</li>`).join('')}</ul>`
+        : `<p class="${dolu === n ? 'tamam-yazi' : 'muted small'}">${dolu === n ? '✓ ' : ''}${dolu}/${n} soruya kazanım girildi · ${farkli} farklı kazanım</p>`;
+    };
+    function kazanimGuncelle(n) {
+      $('#kazanimAlanB').hidden = !kitapcikli();
+      $('#kazanimEtiketA').textContent = kitapcikli() ? 'A kitapçığı kazanımları' : 'Kazanımlar';
+      kazanimGeri('#sKazanimA', '#kazanimGeriA', n);
+      if (kitapcikli()) kazanimGeri('#sKazanimB', '#kazanimGeriB', n);
+      // Anahtar hazır bir denemeyle aynıysa öner
+      const a = coz('#sAnahtarA');
+      const hazir = a.hatalar.length ? null : hazirBul({ anahtar: { A: a.cevaplar } });
+      const oneri = $('#hazirOneri');
+      if (hazir && !$('#sKazanimA').value.trim()) {
+        oneri.innerHTML = `<div class="bilgi-kutu">Bu cevap anahtarı <b>${kacis(hazir.ad)}</b> ile aynı.
+          <button type="button" class="btn btn-secondary btn-ince" id="hazirEkle">Kazanımlarını ekle</button></div>`;
+        oneri.querySelector('#hazirEkle').addEventListener('click', () => hazirYukle(hazir));
+      } else {
+        oneri.innerHTML = '';
+      }
+    }
+    const hazirYukle = (h) => {
+      const alan = $('#sKazanimA');
+      if (alan.value.trim() && !confirm('Yazılı kazanımların yerine hazır liste konsun mu?')) return;
+      alan.value = kazanimMetni(h.kazanimlar);
+      const a = coz('#sAnahtarA');
+      const ayni = !a.hatalar.length && a.cevaplar.length === h.anahtar.length && a.cevaplar.every((x, i) => x === h.anahtar[i]);
+      if (!ayni) bildirim(`Dikkat: bu sınavın cevap anahtarı "${h.ad}" ile aynı değil. Soruların sırasını kontrol edin.`, 'hata');
+      else bildirim(`${h.ad} kazanımları eklendi.`);
+      guncelle();
+    };
+    $('#hazirSec').addEventListener('change', (e) => {
+      const h = HAZIR_KAZANIMLAR[Number(e.target.value)];
+      e.target.value = '';
+      if (h) hazirYukle(h);
+    });
+    ['#sKazanimA', '#sKazanimB'].forEach((s) => $(s).addEventListener('input', guncelle));
 
     // ----- Yanlış cevap kuralı -----
     const yanlisTur = () => icerik.querySelector('input[name="yanlisTur"]:checked')?.value ?? 'yok';
@@ -326,7 +402,19 @@ export default {
       const yk = yanlisKuraliAl();
       if (yk.hata) return hata(yk.hata);
 
+      const n = a.cevaplar.length;
+      const kA = kazanimCoz($('#sKazanimA').value, n);
+      if (kA.hatalar.length) return hata(`Kazanımlarda hata var: ${kA.hatalar[0]}`);
+      let kazanimlar = kA.kazanimlar.some(Boolean) ? { A: kA.kazanimlar } : null;
+      if (kazanimlar && kitapcikli() && $('#sKazanimB').value.trim()) {
+        const kB = kazanimCoz($('#sKazanimB').value, n);
+        if (kB.hatalar.length) return hata(`B kitapçığı kazanımlarında hata var: ${kB.hatalar[0]}`);
+        if (kB.kazanimlar.some(Boolean)) kazanimlar = { ...kazanimlar, B: kB.kazanimlar };
+      }
+
       const yeni = { ...(sinav ?? {}), ad, tarih, sinifId, kitapcikli: kitapcikli(), anahtar, puanlar: [...puanlar], yanlisKurali: yk.kural };
+      if (kazanimlar) yeni.kazanimlar = kazanimlar;
+      else delete yeni.kazanimlar;
       const id = await sinavKaydet(yeni);
       // Anahtar veya puanlar değiştiyse okutulmuş kâğıtları yeniden puanla
       const yeniden = duzenleme ? await sonuclariDonustur(id, (k) => ozetiGuncelle(k, { ...yeni, id })) : 0;

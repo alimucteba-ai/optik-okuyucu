@@ -295,3 +295,34 @@ export async function ogrenciBul(no) {
 export async function mevcutNumaralar(sinifId) {
   return new Set((await ogrencileriGetir(sinifId)).map((o) => o.no));
 }
+
+/** Tek öğrenci (sınıf adıyla). */
+export async function ogrenciGetir(id) {
+  if (!gecerliId(id)) return null;
+  const d = await ac();
+  const o = await bekle(d.transaction('ogrenciler').objectStore('ogrenciler').get(id));
+  if (!o) return null;
+  const sinif = await bekle(d.transaction('siniflar').objectStore('siniflar').get(o.sinifId));
+  return { ...o, sinifAdi: sinif?.ad ?? null };
+}
+
+/** Bir öğrencinin bütün sınavlardaki sonuçları ve o sınavların tüm sonuçları (sınıf ortalaması/sıra için). */
+export async function ogrenciGecmisi(ogrenciId) {
+  const d = await ac();
+  const tx = d.transaction(['sinavlar', 'sonuclar'], 'readonly');
+  const [sinavlar, sonuclar] = await Promise.all([
+    bekle(tx.objectStore('sinavlar').getAll()),
+    bekle(tx.objectStore('sonuclar').getAll()),
+  ]);
+  const sinavIle = new Map(sinavlar.map((s) => [s.id, s]));
+  const sinavSonuc = new Map();
+  for (const s of sonuclar) {
+    if (!sinavSonuc.has(s.sinavId)) sinavSonuc.set(s.sinavId, []);
+    sinavSonuc.get(s.sinavId).push(s);
+  }
+  const kendi = sonuclar.filter((s) => s.ogrenciId === ogrenciId && sinavIle.has(s.sinavId));
+  return {
+    sinavlar,
+    kayitlar: kendi.map((sonuc) => ({ sonuc, sinav: sinavIle.get(sonuc.sinavId), tumu: sinavSonuc.get(sonuc.sinavId) || [] })),
+  };
+}

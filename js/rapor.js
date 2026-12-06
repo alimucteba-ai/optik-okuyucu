@@ -3,6 +3,7 @@ import { puanla, etkinKitapcik, yanlisOrani, yanlisKuraliYazisi } from './puanla
 import { FORM } from './layout.js';
 import { xlsxOlustur } from './xlsx.js';
 import { tarihYaz } from './ui.js';
+import { soruKazanimi, kazanimVar, sinavKazanimAnalizi } from './kazanim.js';
 
 const yuvarla = (x, b = 1) => Math.round(x * 10 ** b) / 10 ** b;
 
@@ -23,6 +24,7 @@ export function raporHesapla(sinav, sonuclar, ogrenciler) {
       const p = puanla(sinav, s.secimler, s.kitapcik);
       return {
         sonucId: s.id,
+        ogrenciId: o.id,
         no: o.no,
         ad: o.ad,
         soyad: o.soyad,
@@ -64,18 +66,23 @@ export function raporHesapla(sinav, sonuclar, ogrenciler) {
       ogrenciSayisi: grup.length,
       sorular: sinav.anahtar[k].map((dogruCevap, i) => {
         const sayi = Object.fromEntries(FORM.harfler.map((h) => [h, 0]));
+        // Hangi şıkkı kimin işaretlediği (öğrenci adlarıyla)
+        const kisiler = Object.fromEntries([...FORM.harfler, 'bos', 'coklu'].map((h) => [h, []]));
         let bos = 0, coklu = 0, dogru = 0;
         for (const r of grup) {
           const s = r.sorular[i];
-          if (s.durum === 'bos') bos++;
-          else if (s.durum === 'coklu') coklu++;
-          else sayi[s.secim]++;
+          const kisi = { no: r.no, ad: r.ad, soyad: r.soyad, secim: s.secim, ogrenciId: r.ogrenciId };
+          if (s.durum === 'bos') { bos++; kisiler.bos.push(kisi); }
+          else if (s.durum === 'coklu') { coklu++; kisiler.coklu.push(kisi); }
+          else { sayi[s.secim] = (sayi[s.secim] ?? 0) + 1; (kisiler[s.secim] ??= []).push(kisi); }
           if (s.durum === 'dogru') dogru++;
         }
         return {
           no: i + 1,
           dogruCevap,
           sayi,
+          kisiler,
+          kazanim: soruKazanimi(sinav, k, i),
           bos,
           coklu,
           dogru,
@@ -85,12 +92,14 @@ export function raporHesapla(sinav, sonuclar, ogrenciler) {
     };
   }
 
-  return { satirlar, ozet, analiz, kitapciklar };
+  const kazanimlar = kazanimVar(sinav) ? sinavKazanimAnalizi(sinav, satirlar) : [];
+  return { satirlar, ozet, analiz, kitapciklar, kazanimlar };
 }
 
 /** Raporu çok sayfalı bir Excel dosyasına çevirir. */
 export function raporExcel(sinav, sinifAdi, rapor) {
-  const { satirlar, ozet, analiz, kitapciklar } = rapor;
+  const { satirlar, ozet, analiz, kitapciklar, kazanimlar } = rapor;
+  const adlar = (liste) => liste.map((x) => `${x.ad} ${x.soyad}`).join(', ');
   const K = (v) => ({ v, kalin: true });
   const ciftVar = satirlar.some((r) => r.coklu);
   const bilgi = [
@@ -125,12 +134,32 @@ export function raporExcel(sinav, sinifAdi, rapor) {
   for (const k of kitapciklar) {
     const a = analiz[k];
     if (sinav.kitapcikli) analizSayfa.push([K(`${k} kitapçığı (${a.ogrenciSayisi} öğrenci)`)]);
-    analizSayfa.push(['Soru', 'Doğru Cevap', ...FORM.harfler, 'Boş', 'Çift İşaret', 'Doğru Yapan', 'Doğru (%)'].map(K));
+    const kzn = kazanimlar.length > 0;
+    analizSayfa.push(['Soru', 'Doğru Cevap', ...FORM.harfler, 'Boş', 'Çift İşaret', 'Doğru Yapan', 'Doğru (%)', ...(kzn ? ['Kazanım'] : [])].map(K));
     for (const s of a.sorular) {
-      analizSayfa.push([s.no, s.dogruCevap, ...FORM.harfler.map((h) => s.sayi[h]), s.bos, s.coklu, s.dogru, s.dogruYuzde ?? '']);
+      analizSayfa.push([s.no, s.dogruCevap, ...FORM.harfler.map((h) => s.sayi[h]), s.bos, s.coklu, s.dogru, s.dogruYuzde ?? '', ...(kzn ? [s.kazanim] : [])]);
     }
     analizSayfa.push([]);
   }
+
+  // 3b. Hangi şıkkı kim işaretledi
+  const kimSayfa = [...bilgi];
+  for (const k of kitapciklar) {
+    if (sinav.kitapcikli) kimSayfa.push([K(`${k} kitapçığı`)]);
+    kimSayfa.push(['Soru', 'Doğru Cevap', ...FORM.harfler.map((h) => `${h} işaretleyenler`), 'Boş bırakanlar', 'Çift işaretleyenler'].map(K));
+    for (const s of analiz[k].sorular) {
+      kimSayfa.push([s.no, s.dogruCevap, ...FORM.harfler.map((h) => adlar(s.kisiler[h] || [])), adlar(s.kisiler.bos), adlar(s.kisiler.coklu)]);
+    }
+    kimSayfa.push([]);
+  }
+
+  // 3c. Kazanım analizi
+  const kazanimSayfa = kazanimlar.length ? [
+    ...bilgi,
+    ['Kazanım', 'Sorular', 'Doğru', 'Yanlış', 'Boş', 'Başarı (%)', 'Hata yapan öğrenciler (soru no)'].map(K),
+    ...kazanimlar.map((g) => [g.kazanim, g.sorular.join(', '), g.dogru, g.yanlis, g.bos, g.yuzde ?? '',
+      g.hataYapanlar.map((h) => `${h.ad} ${h.soyad} (${h.sorular.join(', ')})`).join('; ')]),
+  ] : null;
 
   // 4. Özet
   const kisiler = (liste) => liste.map((r) => `${r.ad} ${r.soyad}`).join(', ');
@@ -149,7 +178,9 @@ export function raporExcel(sinav, sinifAdi, rapor) {
   return xlsxOlustur([
     { ad: 'Sonuçlar', satirlar: sonuclarSayfa, genislikler: [10, 16, 16, ...(sinav.kitapcikli ? [9] : []), 8, 8, 8, ...(ciftVar ? [11] : []), 8, 10], dondur: bilgi.length + 1 },
     { ad: 'Cevaplar', satirlar: cevaplarSayfa, genislikler: [10, 24, ...(sinav.kitapcikli ? [9] : []), ...Array(n).fill(5)], dondur: bilgi.length + 1 },
-    { ad: 'Soru Analizi', satirlar: analizSayfa, genislikler: [7, 12, 6, 6, 6, 6, 6, 11, 12, 10] },
+    { ad: 'Soru Analizi', satirlar: analizSayfa, genislikler: [7, 12, 6, 6, 6, 6, 6, 11, 12, 10, 50] },
+    { ad: 'Şıkları Kim İşaretledi', satirlar: kimSayfa, genislikler: [7, 12, 40, 40, 40, 40, 30, 30] },
+    ...(kazanimSayfa ? [{ ad: 'Kazanımlar', satirlar: kazanimSayfa, genislikler: [50, 14, 8, 8, 8, 10, 90] }] : []),
     { ad: 'Özet', satirlar: ozetSayfa, genislikler: [20, 12, 40] },
   ]);
 }

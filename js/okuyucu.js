@@ -32,6 +32,7 @@ export const ESIKLER = {
   // 42 yapay kâğıtlık zor ışık testinde (sert gölge, parlama, karanlık oda, silgi izi):
   //   normal 778/800 · uyarlamalı 798/800 · karma 838/840 (en iyi; silgi izlerini de doğru ayırıyor)
   olcum: 'karma',
+  hizala: true,       // her satırda basılı baloncuk halkalarını arayıp gerçek yerini bul (kıvrık kâğıt, mercek)
   uyarlamaliC: 45,    // uyarlamalı eşik: piksel, çevre ortalamasından bu kadar (0-255) koyuysa "koyu" sayılır
 };
 
@@ -324,7 +325,7 @@ export async function kagitOku(tuval) {
         'Bu uygulamanın cevap kâğıdını kullandığınızdan ve 4\'lü sayfayı kestiğinizden emin olun. Fotoğrafta tek bir kâğıt olsun.');
     }
 
-    const sonuc = sonucOlustur(normal, uyarlamali);
+    const sonuc = sonucOlustur(normal, uyarlamali, ESIKLER.hizala ? yerelHizala(normal) : DUZEN);
     sonuc.ters = ters;
     sonuc.gorsel = gorselCiz(cv, duzRenkli, sonuc);
     return sonuc;
@@ -358,6 +359,111 @@ function bolgeKoyulugu(normal, xMm, yMm, rMm) {
     }
   }
   return adet ? 1 - toplam / adet / 255 : 0;
+}
+
+// ---------- Yerel hizalama ----------
+//
+// Perspektif düzeltme yalnızca dört köşeye dayanır. Gerçek fotoğrafta kâğıt tam düz durmaz (kıvrılır,
+// ortası kalkar) ve telefon objektifi görüntüyü hafifçe büker; bu yüzden köşelerden uzak baloncuklar,
+// özellikle sağ sütunun D şıkları, beklenen yerden 1-3 mm kayabilir ve dolu baloncuk "boş" ölçülürdü.
+// Çözüm: her satırdaki basılı baloncuk halkalarını küçük bir alanda arayıp gerçek yerlerini bulmak.
+
+const HALKA_NOKTA = 28;
+const HALKA_COS = Array.from({ length: HALKA_NOKTA }, (_, i) => Math.cos((2 * Math.PI * i) / HALKA_NOKTA));
+const HALKA_SIN = Array.from({ length: HALKA_NOKTA }, (_, i) => Math.sin((2 * Math.PI * i) / HALKA_NOKTA));
+
+/** Bir çember üzerindeki ortalama koyuluk (0-1). */
+function cemberKoyulugu(normal, cx, cy, r) {
+  const veri = normal.data, w = normal.cols, h = normal.rows;
+  let t = 0;
+  for (let i = 0; i < HALKA_NOKTA; i++) {
+    const x = Math.round(cx + r * HALKA_COS[i]), y = Math.round(cy + r * HALKA_SIN[i]);
+    t += x >= 0 && y >= 0 && x < w && y < h ? veri[y * w + x] : 255;
+  }
+  return 1 - t / HALKA_NOKTA / 255;
+}
+
+/** Baloncuk grubunun (dx, dy) mm kaydırıldığında basılı halkalara ne kadar oturduğu. */
+function halkaUyumu(normal, baloncuklar, dx, dy) {
+  let s = 0;
+  for (const b of baloncuklar) {
+    const cx = (b.x + dx) * OLCEK, cy = (b.y + dy) * OLCEK, r = b.r * OLCEK;
+    // Basılı çizgi koyu, hemen dışı açık kâğıt olmalı (dolu baloncukta da dışı açıktır)
+    s += cemberKoyulugu(normal, cx, cy, r) - cemberKoyulugu(normal, cx, cy, r + 0.75 * OLCEK);
+  }
+  return s / baloncuklar.length;
+}
+
+/**
+ * Bir grubun en iyi kaymasını, (bx, by) tahmininin çevresinde `menzil` mm içinde arar
+ * (önce kaba, sonra ince adımla). Menzil baloncuk aralığının yarısından küçük tutulur ki
+ * komşu baloncuğa "kayıp" yanlış hizalanmasın.
+ */
+function kaymaBul(normal, baloncuklar, bx = 0, by = 0, menzil = 2.4) {
+  let en = { dx: bx, dy: by, s: -Infinity };
+  const tara = (x0, y0, yaricap, adim) => {
+    for (let dy = -yaricap; dy <= yaricap + 1e-9; dy += adim) {
+      for (let dx = -yaricap; dx <= yaricap + 1e-9; dx += adim) {
+        const x = x0 + dx, y = y0 + dy;
+        if (Math.abs(x - bx) > menzil || Math.abs(y - by) > menzil) continue;
+        const s = halkaUyumu(normal, baloncuklar, x, y);
+        if (s > en.s) en = { dx: x, dy: y, s };
+      }
+    }
+  };
+  tara(bx, by, menzil, 0.5);
+  tara(en.dx, en.dy, 0.5, 0.125);
+  return en;
+}
+
+/**
+ * Alt alta satırları zincirleme hizalar: kâğıdın bükülmesi satırdan satıra yavaş değişir.
+ * İlk satır (köşelere en yakın, en az kaymış olan) 0 çevresinde, sonraki her satır bir öncekinin
+ * kayması çevresinde aranır. Böylece 2-4 mm'lik toplam kaymalar da komşu baloncuğa karışmadan bulunur.
+ */
+function zincirHizala(normal, gruplar) {
+  const sonuc = [];
+  let onceki = { dx: 0, dy: 0 };
+  for (const g of gruplar) {
+    const k = kaymaBul(normal, g, onceki.dx, onceki.dy, sonuc.length ? 1.6 : 2.4);
+    sonuc.push(k);
+    onceki = k;
+  }
+  return sonuc;
+}
+
+const ortancaKayma = (liste) => ({ dx: ortanca(liste.map((k) => k.dx)), dy: ortanca(liste.map((k) => k.dy)) });
+
+/**
+ * Sıralı satırların kaymalarını yumuşatır: her satır kendisi ve komşularının ortancasını alır.
+ * Böylece tek bir satırda (ör. çok koyu karalanmış) yanlış bulunan kayma komşularca düzeltilir.
+ */
+function yumusat(kaymalar) {
+  return kaymalar.map((_, i) => ortancaKayma(kaymalar.slice(Math.max(0, i - 1), i + 2)));
+}
+
+const kaydir = (b, k) => ({ ...b, x: b.x + k.dx, y: b.y + k.dy });
+
+/** Fotoğraftaki gerçek baloncuk yerlerine göre düzeltilmiş yerleşim. */
+export function yerelHizala(normal) {
+  // Sorular: her sütunda 10 satır (4 baloncuk); satır satır kayma, sütun içinde yumuşatma.
+  const soruKayma = new Array(DUZEN.sorular.length);
+  for (let s = 0; s < DUZEN.sorular.length; s += 10) {
+    const grup = zincirHizala(normal, DUZEN.sorular.slice(s, s + 10).map((q) => q.baloncuklar));
+    yumusat(grup).forEach((k, i) => { soruKayma[s + i] = k; });
+  }
+  // Öğrenci no: her rakam satırı (4 hanenin aynı rakamı) bir grup.
+  const satirlar = Array.from({ length: 10 }, (_, d) => DUZEN.ogrenciNo.map((sutun) => sutun[d]));
+  const noKayma = yumusat(zincirHizala(normal, satirlar));
+  const son = noKayma[noKayma.length - 1];
+  const kitapcikKayma = kaymaBul(normal, DUZEN.kitapcik.baloncuklar, son.dx, son.dy, 1.6);
+
+  return {
+    ogrenciNo: DUZEN.ogrenciNo.map((sutun) => sutun.map((b, d) => kaydir(b, noKayma[d]))),
+    kitapcik: { ...DUZEN.kitapcik, baloncuklar: DUZEN.kitapcik.baloncuklar.map((b) => kaydir(b, kitapcikKayma)) },
+    sorular: DUZEN.sorular.map((q, i) => ({ ...q, baloncuklar: q.baloncuklar.map((b) => kaydir(b, soruKayma[i])) })),
+    kaymalar: { soru: soruKayma, no: noKayma, kitapcik: kitapcikKayma },
+  };
 }
 
 // ---------- Karar ----------
@@ -400,11 +506,11 @@ function dolulukOlcer(normal, uyarlamali) {
   };
 }
 
-function sonucOlustur(normal, uyarlamali) {
+function sonucOlustur(normal, uyarlamali, duzen = DUZEN) {
   const olc = dolulukOlcer(normal, uyarlamali);
-  const noKoyu = DUZEN.ogrenciNo.map((sutun) => sutun.map(olc));
-  const cevapKoyu = DUZEN.sorular.map((s) => s.baloncuklar.map(olc));
-  const kitapcikKoyu = DUZEN.kitapcik.baloncuklar.map(olc);
+  const noKoyu = duzen.ogrenciNo.map((sutun) => sutun.map(olc));
+  const cevapKoyu = duzen.sorular.map((s) => s.baloncuklar.map(olc));
+  const kitapcikKoyu = duzen.kitapcik.baloncuklar.map(olc);
   // Taban: boş baloncukların tipik koyuluğu (içindeki gri harf/rakam yüzünden 0 değildir)
   const taban = ortanca([...noKoyu.flat(), ...cevapKoyu.flat(), ...kitapcikKoyu]);
 
@@ -439,7 +545,8 @@ function sonucOlustur(normal, uyarlamali) {
     haneler,
     kitapcik,
     cevaplar,
-    olcumler: { taban, esik, tipik, noKoyu, cevapKoyu, kitapcikKoyu },
+    olcumler: { taban, esik, tipik, noKoyu, cevapKoyu, kitapcikKoyu, kaymalar: duzen.kaymalar },
+    duzen,
   };
 }
 
@@ -456,6 +563,7 @@ function gorselCiz(cv, duzRenkli, sonuc) {
     ctx.arc(b.x * OLCEK, b.y * OLCEK, b.r * OLCEK + 3, 0, Math.PI * 2);
     ctx.stroke();
   };
+  const DUZEN = sonuc.duzen;
   sonuc.haneler.forEach((h, i) => h.secilen.forEach((d) => halka(DUZEN.ogrenciNo[i][d], h.durum === 'tamam' ? '#1a9b5b' : '#e07b00')));
   sonuc.kitapcik.secilen.forEach((harf) => halka(
     DUZEN.kitapcik.baloncuklar.find((b) => b.harf === harf), sonuc.kitapcik.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));

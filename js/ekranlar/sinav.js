@@ -1,6 +1,8 @@
 // Bir sınavın ayrıntısı: bilgiler ve cevap anahtarı.
-import { sinavGetir, sinifGetir, ogrencileriGetir, sinavSonuclari } from '../db.js';
-import { kacis, tarihYaz, puanYaz } from '../ui.js';
+import { sinavGetir, sinifGetir, ogrencileriGetir, sinavSonuclari, sinavKaydet } from '../db.js';
+import { kacis, tarihYaz, puanYaz, bildirim } from '../ui.js';
+import { kazanimVar } from '../kazanim.js';
+import { hazirBul } from '../kazanim-hazir.js';
 import { yanlisKuraliYazisi } from '../puanlama.js';
 
 export function anahtarIzgarasi(cevaplar, puanlar) {
@@ -30,6 +32,7 @@ export default {
     const sonuclarHtml = sonucListesi(sinav, await sinavSonuclari(sinav.id), ogrenciler);
     const toplam = sinav.puanlar.reduce((a, b) => a + b, 0);
     const esit = sinav.puanlar.every((p) => p === sinav.puanlar[0]);
+    const hazir = hazirBul(sinav);
 
     icerik.innerHTML = `
       <a class="geri" href="#/sinavlar">‹ Sınavlar</a>
@@ -47,7 +50,10 @@ export default {
           <dt>Puan</dt><dd>${esit ? `Her soru ${puanYaz(sinav.puanlar[0])} puan · ` : 'Sorulara göre değişiyor · '}toplam <b>${puanYaz(toplam)}</b></dd>
           <dt>Yanlışlar</dt><dd>${kacis(yanlisKuraliYazisi(sinav))}</dd>
           <dt>Kitapçık</dt><dd>${sinav.kitapcikli ? 'A ve B (ayrı anahtar)' : 'Tek anahtar'}</dd>
+          <dt>Kazanım</dt><dd>${kazanimVar(sinav) ? `${new Set(sinav.kazanimlar.A.filter(Boolean)).size} kazanım` : '<span class="muted">girilmemiş</span>'}</dd>
         </dl>
+        ${!kazanimVar(sinav) && hazir ? `<div class="bilgi-kutu">Bu sınavın cevap anahtarı <b>${kacis(hazir.ad)}</b> ile aynı.
+          <button type="button" class="btn btn-secondary btn-ince" id="hazirEkle">Kazanımlarını ekle</button></div>` : ''}
       </div>
 
       ${sonuclarHtml}
@@ -61,6 +67,12 @@ export default {
           <h2>B kitapçığı cevap anahtarı</h2>
           ${anahtarIzgarasi(sinav.anahtar.B, sinav.puanlar)}
         </div>` : ''}`;
+
+    icerik.querySelector('#hazirEkle')?.addEventListener('click', async () => {
+      await sinavKaydet({ ...sinav, kazanimlar: { A: [...hazir.kazanimlar] } });
+      bildirim(`${hazir.ad} kazanımları eklendi.`);
+      this.ciz(icerik, param);
+    });
   },
 };
 
