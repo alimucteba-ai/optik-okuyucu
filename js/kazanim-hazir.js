@@ -26,6 +26,24 @@ const D = {
   Y: "F.8.2.1.2 DNA: DNA'nın yapısı ve modeli",
   E: "F.8.2.1.3 DNA: DNA'nın kendini eşlemesi",
 };
+const MM = {
+  MU: 'F.8.2.3.1 Mutasyon',
+  MO: 'F.8.2.3.2 Modifikasyon',
+  FA: 'F.8.2.3.3 Mutasyon ile modifikasyon farkı',
+};
+const ADAPT = 'F.8.2.4.1 Adaptasyon';
+const A = {
+  OR: `${ADAPT}: Adaptasyon örnekleri ve amaçları`,
+  CO: `${ADAPT}: Farklı ortamlara uyum (çöl, kutup, su)`,
+  KT: `${ADAPT}: Kamuflaj ve taklit`,
+  VD: `${ADAPT}: Varyasyon ve doğal seçilim`,
+  AY: `${ADAPT}: Adaptasyon, modifikasyon ve mutasyon ayrımı`,
+};
+const B = {
+  GM: 'F.8.2.5.1 Genetik mühendisliği ve biyoteknoloji',
+  YZ: 'F.8.2.5.2 Biyoteknolojinin yararları ve zararları',
+  GE: 'F.8.2.5.3 Gelecekteki biyoteknoloji uygulamaları',
+};
 
 const harfler = (s) => s.replace(/\d+/g, ' ').trim().split(/\s+/);
 
@@ -53,6 +71,24 @@ export const HAZIR_KAZANIMLAR = [
     anahtar: harfler('1C 2A 3B 4B 5C 6B 7D 8A 9B 10B 11B 12D 13C 14B 15A 16A 17B 18B 19A 20B'),
     kazanimlar: [D.E, D.Y, D.G, D.Y, D.Y, D.Y, D.G, D.E, D.Y, D.Y,
       D.G, D.E, D.Y, D.G, D.G, D.G, D.G, D.G, D.Y, D.E],
+  },
+  {
+    ad: 'Mozaik Fen Bilimleri 32 HİT – 7. deneme',
+    anahtar: harfler('1A 2C 3B 4B 5A 6B 7D 8B 9A 10C 11B 12D 13B 14B 15D 16D 17D 18B 19B 20C'),
+    kazanimlar: [MM.FA, MM.MU, MM.MO, MM.MU, MM.MO, MM.FA, MM.MO, MM.MO, MM.MU, MM.MU,
+      MM.FA, MM.MO, MM.MO, MM.FA, MM.FA, MM.MU, MM.FA, MM.MU, MM.MU, MM.MO],
+  },
+  {
+    ad: 'Mozaik Fen Bilimleri 32 HİT – 8. deneme',
+    anahtar: harfler('1D 2B 3B 4B 5C 6D 7B 8D 9D 10D 11B 12D 13D 14A 15C 16D 17D 18A 19A 20D'),
+    kazanimlar: [A.OR, A.AY, A.KT, A.VD, A.CO, A.CO, A.OR, A.VD, A.VD, A.VD,
+      A.VD, A.OR, A.CO, A.KT, A.KT, A.VD, A.CO, A.CO, A.CO, A.AY],
+  },
+  {
+    ad: 'Mozaik Fen Bilimleri 32 HİT – 9. deneme',
+    anahtar: harfler('1B 2A 3C 4A 5D 6B 7D 8D 9A 10A 11D 12B 13D 14D 15C 16D 17B 18D 19D 20A'),
+    kazanimlar: [B.GM, B.GM, B.GM, B.GM, B.YZ, B.YZ, B.GM, B.GM, B.YZ, B.GM,
+      B.GM, B.GM, B.GM, B.YZ, B.GM, B.YZ, B.GM, B.GM, B.GE, B.GM],
   },
 ];
 
