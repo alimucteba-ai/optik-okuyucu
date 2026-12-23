@@ -13,6 +13,7 @@ export default {
       <button type="button" class="btn btn-secondary" id="zgBtn">📥 ZipGrade'den içe aktar</button>
       <input type="file" id="zgDosya" accept="${DOSYA_TURLERI}" multiple hidden>
       <div style="height:16px"></div>
+      <a class="dns-kisayol" href="#/denemeler">🎯 <span><b>LGS / deneme sınavı</b> için Deneme bölümüne gidin.</span> ›</a>
       ${sinavlar.length ? `
         <div class="liste">
           ${sinavlar.map((s) => `

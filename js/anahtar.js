@@ -6,10 +6,11 @@
 import { FORM } from './layout.js';
 
 /**
+ * bosIsaretli: numarasız yazımda "-", "_", "?" iptal/boş soru olabilir (soru sayısı enFazla'ya denk geliyorsa).
  * @param {string} metin
  * @returns {{cevaplar: string[], hatalar: string[]}}  cevaplar[0] = 1. sorunun cevabı
  */
-export function anahtarCoz(metin, { enFazla = FORM.soruSayisi, harfler = FORM.harfler } = {}) {
+export function anahtarCoz(metin, { enFazla = FORM.soruSayisi, harfler = FORM.harfler, bosIsaretli = false } = {}) {
   const hatalar = [];
   const s = String(metin ?? '').toUpperCase().replace(/\s+/g, '');
   if (!s) return { cevaplar: [], hatalar: ['Cevap anahtarı boş.'] };
@@ -18,7 +19,19 @@ export function anahtarCoz(metin, { enFazla = FORM.soruSayisi, harfler = FORM.ha
 
   if (!/\d/.test(s)) {
     // Numarasız: yalnızca harfler (aralarda virgül vb. olabilir)
-    const sadece = s.replace(/[,;.\-/]+/g, '');
+    const yerli = s.replace(/[,;./]+/g, '');
+    if (bosIsaretli && /[-_?]/.test(yerli)) {
+      const harf = yerli.replace(/[-_?]/g, '');
+      if (yerli.length === enFazla) {
+        // Her işaret bir boş soru
+        const gecersiz = [...harf].find((h) => !harfler.includes(h));
+        return { cevaplar: [...yerli].map((h) => (harfler.includes(h) ? h : '')), hatalar: gecersiz ? [`"${gecersiz}" şıkkı yok (şıklar ${harfler.join(', ')}).`] : [] };
+      }
+      if (harf.length !== enFazla) {
+        return { cevaplar: [], hatalar: [`"-" işaretinin hangi soru olduğu anlaşılamadı: ${harf.length} harf ve ${yerli.length - harf.length} işaret var, ders ${enFazla} soru. Boş soru varsa numaralı yazın (ör. 1A 2B 4C).`] };
+      }
+    }
+    const sadece = s.replace(/[,;.\-/]+/g, '').replace(bosIsaretli ? /[_?]/g : /$^/, '');
     if (/[^A-Z]/.test(sadece)) hatalar.push(`Anlaşılamayan karakter: "${sadece.match(/[^A-Z]/)[0]}"`);
     [...sadece.replace(/[^A-Z]/g, '')].forEach((h, i) => bulunan.set(i + 1, h));
   } else {

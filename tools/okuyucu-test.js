@@ -1,6 +1,6 @@
 // Okuyucu için otomatik test: yapay "telefon fotoğrafları" üretir ve okutur.
 import { sayfaSvg } from '../js/form-sheet.js';
-import { formDuzeni, FORM, KAGIT } from '../js/layout.js';
+import { formDuzeni, FORM, KAGIT as TEKLI_KAGIT } from '../js/layout.js';
 import { kagitOku, opencvYukle, dosyadanTuval, ESIKLER } from '../js/okuyucu.js';
 
 // Adres çubuğundan ölçüm yöntemi denenebilir: ?olcum=normal|uyarlamali|karma&c=20
@@ -12,7 +12,7 @@ import { kagitOku, opencvYukle, dosyadanTuval, ESIKLER } from '../js/okuyucu.js'
 }
 window.ESIKLER = ESIKLER;
 
-const DUZEN = formDuzeni();
+const TEKLI = formDuzeni();
 const durumEl = document.getElementById('durum');
 
 // Tekrarlanabilir rastgele sayı üreteci
@@ -52,9 +52,11 @@ function kalemle(ctx, x, y, r, rnd, koyuluk, kapsama = 0.95) {
  * @param {object} o seçenekler
  */
 async function yapayFoto(cv, o) {
+  // o.kagit: başka bir kâğıt türü (deneme): { svg, duzen, boyut: {w,h} }; yoksa küçük cevap kâğıdı
+  const DUZEN = o.kagit?.duzen ?? TEKLI, KAGIT = o.kagit?.boyut ?? TEKLI_KAGIT, HARFLER = DUZEN.harfler ?? FORM.harfler;
   const rnd = rastgeleUretici(o.tohum);
   const KW = 1240, KH = 1754, mm = KW / KAGIT.w;
-  const kagit = await svgTuval(sayfaSvg('tekli', '', { genislik: String(KW), yukseklik: String(KH) }), KW, KH);
+  const kagit = await svgTuval(o.kagit?.svg ?? sayfaSvg('tekli', '', { genislik: String(KW), yukseklik: String(KH) }), KW, KH);
   const ctx = kagit.getContext('2d');
 
   // Öğrenci numarası
@@ -68,16 +70,20 @@ async function yapayFoto(cv, o) {
     const b = DUZEN.kitapcik.baloncuklar.find((x) => x.harf === o.kitapcik);
     kalemle(ctx, b.x * mm, b.y * mm, b.r * mm, rnd, o.kalem);
   }
+  if (o.sube) {
+    const b = DUZEN.sube.find((x) => x.harf === o.sube);
+    kalemle(ctx, b.x * mm, b.y * mm, b.r * mm, rnd, o.kalem);
+  }
   // Cevaplar
   o.cevaplar.forEach((harfler, i) => {
     for (const h of harfler) {
-      const b = DUZEN.sorular[i].baloncuklar[FORM.harfler.indexOf(h)];
+      const b = DUZEN.sorular[i].baloncuklar[HARFLER.indexOf(h)];
       kalemle(ctx, b.x * mm, b.y * mm, b.r * mm, rnd, o.kalem, o.kapsama ?? 0.95);
     }
   });
   // Silinmiş izler: silgiden sonra kalan hafif gri leke (toplam koyuluk ≈ %20-25)
   for (const [i, h] of o.silinmis || []) {
-    const b = DUZEN.sorular[i].baloncuklar[FORM.harfler.indexOf(h)];
+    const b = DUZEN.sorular[i].baloncuklar[HARFLER.indexOf(h)];
     for (let k = 0; k < 4; k++) {
       ctx.fillStyle = `rgba(35,35,42,${o.silgiKoyuluk ?? 0.06})`;
       ctx.beginPath();
@@ -331,4 +337,4 @@ window.DURUMLAR = DURUMLAR;
 // Konsoldan özel bir yapay fotoğraf üretmek için: await window.yapayFotoUret({ no: '0058', cevaplar: [...], ... })
 window.yapayFotoUret = async (o) => yapayFoto(await opencvYukle(), { tohum: 1, kalem: 0.9, ...o });
 
-if (!new URLSearchParams(location.search).has('calistirma')) calistir().catch((e) => { durumEl.textContent = 'Hata: ' + e.message; console.error(e); });
+if (!window.TEST_KUTUPHANE && !new URLSearchParams(location.search).has('calistirma')) calistir().catch((e) => { durumEl.textContent = 'Hata: ' + e.message; console.error(e); });

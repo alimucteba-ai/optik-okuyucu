@@ -9,15 +9,25 @@
 
 import { formDuzeni, FORM } from './layout.js';
 
-const OLCEK = 8; // düz görüntüde 1 mm = 8 piksel
-const DUZEN = formDuzeni();
-const K = Object.fromEntries(DUZEN.kose.map((k) => [k.ad, k]));
-const KISA_KENAR = K['sag-ust'].x - K['sol-ust'].x;   // köşe merkezleri arası genişlik (mm)
-const UZUN_KENAR = K['sol-alt'].y - K['sol-ust'].y;   // köşe merkezleri arası yükseklik (mm)
-const BEKLENEN_ORAN = UZUN_KENAR / KISA_KENAR;         // ≈ 1.51
-const KOSE_ORANI = DUZEN.kose[0].boyut / KISA_KENAR;   // köşe karesi kenarı / genişlik ≈ 0.07
-const GENISLIK = Math.round(DUZEN.kagit.w * OLCEK);
-const YUKSEKLIK = Math.round(DUZEN.kagit.h * OLCEK);
+// Okunan kâğıt türüne göre değişen değerler. İki tür kâğıt vardır: 20 soruluk küçük cevap kâğıdı (layout.js)
+// ve A4 deneme kâğıdı (deneme-form.js). kagitSec() yalnızca OpenCV yüklendikten SONRA, sonuna kadar
+// kesintisiz (await'siz) çalışan bölümlerin başında çağrılır; bu yüzden iki okuma birbirine karışmaz.
+let OLCEK, DUZEN, K, BEKLENEN_ORAN, KOSE_ORANI, GENISLIK, YUKSEKLIK;
+const TEKLI = formDuzeni();
+
+/** @param {object|null} cerceve deneme kâğıdının çerçevesi (denemeCercevesi()); yoksa küçük cevap kâğıdı */
+function kagitSec(cerceve) {
+  DUZEN = cerceve ?? TEKLI;
+  OLCEK = cerceve ? 6 : 8; // düz görüntüde 1 mm = 8 piksel (iki kat büyük olan A4 kâğıtta 6)
+  K = Object.fromEntries(DUZEN.kose.map((k) => [k.ad, k]));
+  const kisa = K['sag-ust'].x - K['sol-ust'].x;       // köşe merkezleri arası genişlik (mm)
+  const uzun = K['sol-alt'].y - K['sol-ust'].y;       // köşe merkezleri arası yükseklik (mm)
+  BEKLENEN_ORAN = uzun / kisa;                        // ≈ 1.51 (deneme 1.47)
+  KOSE_ORANI = DUZEN.kose[0].boyut / kisa;            // köşe karesi kenarı / genişlik ≈ 0.07 (deneme 0.043)
+  GENISLIK = Math.round(DUZEN.kagit.w * OLCEK);
+  YUKSEKLIK = Math.round(DUZEN.kagit.h * OLCEK);
+}
+kagitSec(null);
 
 // Karar eşikleri. "Fark" = baloncuğun, boş baloncukların tipik koyuluğundan ne kadar koyu olduğu (0-1).
 // Eşik her kâğıtta, o öğrencinin kaleminin tipik koyuluğuna göre ayarlanır:
@@ -221,10 +231,12 @@ function enIyiDortlu(adaylar) {
 
 /**
  * Canlı kamera için hızlı köşe arama: küçük bir tuvalde dört köşe karesini bulur.
+ * @param {object|null} cerceve deneme kâğıdı aranıyorsa denemeCercevesi()
  * @returns {Promise<{x:number,y:number}[]|null>} tuval koordinatlarında dört nokta ya da null
  */
-export async function koseleriBul(tuval) {
+export async function koseleriBul(tuval, cerceve = null) {
   const cv = await opencvYukle();
+  kagitSec(cerceve);
   const matlar = [];
   const t = (m) => { matlar.push(m); return m; };
   try {
@@ -238,8 +250,9 @@ export async function koseleriBul(tuval) {
 }
 
 /** Hata ayıklama: fotoğraftaki köşe adaylarını döndürür (yalnızca testlerde kullanılır). */
-export async function _koseTeshisi(tuval) {
+export async function _koseTeshisi(tuval, cerceve = null) {
   const cv = await opencvYukle();
+  kagitSec(cerceve);
   const matlar = [];
   const t = (m) => { matlar.push(m); return m; };
   try {
@@ -260,10 +273,13 @@ export async function _koseTeshisi(tuval) {
 /**
  * Bir tuvaldeki (fotoğraf) cevap kâğıdını okur.
  * @param {HTMLCanvasElement} tuval
+ * @param {{cerceve: object, duzenler: object[]}|null} deneme deneme kâğıdı okunacaksa: çerçeve ve her oturumun
+ *   düzeni (denemeDuzeni). Kâğıdın hangi oturuma ait olduğu üstündeki kareden anlaşılır → sonuc.oturum
  * @returns {Promise<object>} okuma sonucu (bkz. sonucOlustur)
  */
-export async function kagitOku(tuval) {
+export async function kagitOku(tuval, deneme = null) {
   const cv = await opencvYukle();
+  kagitSec(deneme?.cerceve ?? null);
   const matlar = [];
   const t = (m) => { matlar.push(m); return m; };
   try {
@@ -322,16 +338,35 @@ export async function kagitOku(tuval) {
     }
     if (Math.max(yonNormal, yonTers) < 0.35) {
       throw new OkumaHatasi('Kâğıt tanınamadı (yön işareti yok).',
-        'Bu uygulamanın cevap kâğıdını kullandığınızdan ve 4\'lü sayfayı kestiğinizden emin olun. Fotoğrafta tek bir kâğıt olsun.');
+        deneme ? 'Bu denemenin cevap kâğıdını kullandığınızdan emin olun. Fotoğrafta tek bir kâğıt olsun.'
+          : 'Bu uygulamanın cevap kâğıdını kullandığınızdan ve 4\'lü sayfayı kestiğinizden emin olun. Fotoğrafta tek bir kâğıt olsun.');
     }
+    if (deneme) DUZEN = oturumSec(normal, deneme.duzenler);
 
     const sonuc = sonucOlustur(normal, uyarlamali, ESIKLER.hizala ? yerelHizala(normal) : DUZEN);
     sonuc.ters = ters;
+    if (deneme) sonuc.oturum = DUZEN.oturum;
     sonuc.gorsel = gorselCiz(cv, duzRenkli, sonuc);
     return sonuc;
   } finally {
     for (const m of matlar) { try { m.delete(); } catch { /* zaten silinmiş */ } }
   }
+}
+
+/** Kâğıdın üstündeki dört kareden hangisi basılıysa o oturumun düzenini verir. */
+function oturumSec(normal, duzenler) {
+  const koyu = DUZEN.oturumKareleri.map((k) => ({ oturum: k.oturum, 
+    // Mercek bükülmesi üst kenarı birkaç mm kaydırabilir: karenin çevresinde de bakılır (kareler arası 7 mm)
+    d: Math.max(...[-2, 0, 2].flatMap((dy) => [-1.5, 0, 1.5].map((dx) => bolgeKoyulugu(normal, k.x + dx, k.y + dy, k.boyut * 0.35)))) }))
+    .sort((a, b) => b.d - a.d);
+  if (koyu[0].d < 0.35 || koyu[1].d > koyu[0].d * 0.6) {
+    throw new OkumaHatasi('Kâğıdın hangi oturuma ait olduğu anlaşılamadı.', 'Kâğıdın sağ üst köşesi net ve gölgesiz görünsün, tekrar çekin.');
+  }
+  const duzen = duzenler.find((x) => x.oturum === koyu[0].oturum);
+  if (!duzen) {
+    throw new OkumaHatasi(`Bu kâğıt ${koyu[0].oturum}. oturuma ait ama seçtiğiniz denemede böyle bir oturum yok.`, 'Doğru denemeyi seçtiğinizden emin olun.');
+  }
+  return duzen;
 }
 
 function golgeDengele(cv, duz, t) {
@@ -446,6 +481,7 @@ const kaydir = (b, k) => ({ ...b, x: b.x + k.dx, y: b.y + k.dy });
 
 /** Fotoğraftaki gerçek baloncuk yerlerine göre düzeltilmiş yerleşim. */
 export function yerelHizala(normal) {
+  if (DUZEN.bloklar) return denemeHizala(normal);
   // Sorular: her sütunda 10 satır (4 baloncuk); satır satır kayma, sütun içinde yumuşatma.
   const soruKayma = new Array(DUZEN.sorular.length);
   for (let s = 0; s < DUZEN.sorular.length; s += 10) {
@@ -463,6 +499,90 @@ export function yerelHizala(normal) {
     kitapcik: { ...DUZEN.kitapcik, baloncuklar: DUZEN.kitapcik.baloncuklar.map((b) => kaydir(b, kitapcikKayma)) },
     sorular: DUZEN.sorular.map((q, i) => ({ ...q, baloncuklar: q.baloncuklar.map((b) => kaydir(b, soruKayma[i])) })),
     kaymalar: { soru: soruKayma, no: noKayma, kitapcik: kitapcikKayma },
+  };
+}
+
+/** Beklenen yeri (x, y) mm olan dolu küçük karenin gerçek kayması; bulunamazsa null. */
+function kareAra(normal, x, y, menzil = 7) {
+  // İçi koyu, çevresi açık olmalı: uzun koyu şeritler (masa kenarı) ve çizgiler böyle elenir
+  const puan = (dx, dy) => bolgeKoyulugu(normal, x + dx, y + dy, 1.4) - cemberKoyulugu(normal, (x + dx) * OLCEK, (y + dy) * OLCEK, 3.2 * OLCEK);
+  let en = { dx: 0, dy: 0, s: -Infinity };
+  const tara = (x0, y0, yaricap, adim) => {
+    for (let dy = -yaricap; dy <= yaricap + 1e-9; dy += adim) for (let dx = -yaricap; dx <= yaricap + 1e-9; dx += adim) {
+      const s = puan(x0 + dx, y0 + dy);
+      if (s > en.s) en = { dx: x0 + dx, dy: y0 + dy, s };
+    }
+  };
+  tara(0, 0, menzil, 0.75);
+  if (en.s < 0.3) return null;
+  // Karenin içinde puan düzdür; en yüksek puanlı noktaların ortası alınır (tam merkez)
+  const { dx: cx, dy: cy } = en;
+  const noktalar = [];
+  for (let dy = -2; dy <= 2; dy += 0.25) for (let dx = -2; dx <= 2; dx += 0.25) noktalar.push({ dx: cx + dx, dy: cy + dy, s: puan(cx + dx, cy + dy) });
+  const enIyi = Math.max(...noktalar.map((n) => n.s));
+  const ust = noktalar.filter((n) => n.s > enIyi * 0.85);
+  return { dx: ust.reduce((t, n) => t + n.dx, 0) / ust.length, dy: ust.reduce((t, n) => t + n.dy, 0) / ust.length };
+}
+
+/**
+ * Kenar karelerinden kâğıdın bükülmesini çıkarır: (x, y) mm → o noktanın tahmini kayması.
+ * Dört kenarın kaymaları içeriye doğru harmanlanır (Coons yüzeyi); köşelerde kayma sıfırdır.
+ */
+function bukulmeBul(normal) {
+  const h = DUZEN.hizaKareleri;
+  const X0 = K['sol-ust'].x, X1 = K['sag-ust'].x, Y0 = K['sol-ust'].y, Y1 = K['sol-alt'].y;
+  const kenar = (kareler, eksen, bas, son) => {
+    const n = [{ t: bas, dx: 0, dy: 0 },
+      ...kareler.map((k) => { const b = kareAra(normal, k.x, k.y); return b && { t: k[eksen], ...b }; }).filter(Boolean),
+      { t: son, dx: 0, dy: 0 }];
+    return (t) => {
+      let i = 1;
+      while (i < n.length - 1 && n[i].t < t) i++;
+      const a = n[i - 1], b = n[i], o = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
+      return { dx: a.dx + (b.dx - a.dx) * o, dy: a.dy + (b.dy - a.dy) * o };
+    };
+  };
+  const sol = kenar(h.sol, 'y', Y0, Y1), sag = kenar(h.sag, 'y', Y0, Y1), alt = kenar(h.alt, 'x', X0, X1);
+  const tepe = kareAra(normal, h.ust[0].x, h.ust[0].y) ?? { dx: 0, dy: 0 };
+  return (x, y) => {
+    const u = (x - X0) / (X1 - X0), v = (y - Y0) / (Y1 - Y0);
+    const L = sol(y), R = sag(y), B = alt(x), p = 4 * u * (1 - u); // üst kenarda tek kare var: parabol
+    const karis = (e) => (1 - u) * L[e] + u * R[e] + (1 - v) * p * tepe[e] + v * B[e];
+    return { dx: karis('dx'), dy: karis('dy') };
+  };
+}
+
+/**
+ * Deneme kâğıdı: önce kenar karelerinden her satırın kayması tahmin edilir, sonra satırdaki basılı halkalar
+ * bu tahminin yakınında aranır. Tahminden uzaklaşma baloncuk aralığının yarısından küçük tutulur; böylece
+ * bir sütunun tamamı yan şıkka kayamaz.
+ */
+function denemeHizala(normal) {
+  const bukulme = bukulmeBul(normal);
+  const menzil = Math.min(2, DUZEN.sutunlar[0].adim * 0.38);
+  const satirHizala = (gruplar) => {
+    let art = { dx: 0, dy: 0 }; // bir önceki satırda tahminden sapma
+    const sapmalar = [], tahminler = gruplar.map((g) => bukulme(g.reduce((t, b) => t + b.x, 0) / g.length, g[0].y));
+    gruplar.forEach((g, i) => {
+      const t = tahminler[i];
+      const sinirla = (v) => Math.max(-menzil / 2, Math.min(menzil / 2, v));
+      const k = kaymaBul(normal, g, t.dx + sinirla(art.dx), t.dy + sinirla(art.dy), menzil / 2 + 0.5);
+      art = { dx: k.dx - t.dx, dy: k.dy - t.dy };
+      sapmalar.push(art);
+    });
+    return yumusat(sapmalar).map((s, i) => ({ dx: tahminler[i].dx + s.dx, dy: tahminler[i].dy + s.dy }));
+  };
+  const soruKayma = new Array(DUZEN.sorular.length);
+  for (const b of DUZEN.bloklar) {
+    satirHizala(b.map((s) => DUZEN.sorular[s].baloncuklar)).forEach((k, n) => { soruKayma[b[n]] = k; });
+  }
+  const noKayma = satirHizala(Array.from({ length: 10 }, (_, r) => DUZEN.ogrenciNo.map((s) => s[r])));
+  return {
+    ...DUZEN,
+    ogrenciNo: DUZEN.ogrenciNo.map((sutun) => sutun.map((b, r) => kaydir(b, noKayma[r]))),
+    sube: DUZEN.sube.map((b, r) => kaydir(b, noKayma[r])),
+    sorular: DUZEN.sorular.map((q, n) => ({ ...q, baloncuklar: q.baloncuklar.map((b) => kaydir(b, soruKayma[n])) })),
+    kaymalar: { soru: soruKayma, no: noKayma },
   };
 }
 
@@ -510,7 +630,9 @@ function sonucOlustur(normal, uyarlamali, duzen = DUZEN) {
   const olc = dolulukOlcer(normal, uyarlamali);
   const noKoyu = duzen.ogrenciNo.map((sutun) => sutun.map(olc));
   const cevapKoyu = duzen.sorular.map((s) => s.baloncuklar.map(olc));
-  const kitapcikKoyu = duzen.kitapcik.baloncuklar.map(olc);
+  // Tek seçimlik alan: küçük kâğıtta kitapçık (A/B), deneme kâğıdında şube (A-H)
+  const alanBalonlari = duzen.kitapcik?.baloncuklar ?? duzen.sube;
+  const kitapcikKoyu = alanBalonlari.map(olc);
   // Taban: boş baloncukların tipik koyuluğu (içindeki gri harf/rakam yüzünden 0 değildir)
   const taban = ortanca([...noKoyu.flat(), ...cevapKoyu.flat(), ...kitapcikKoyu]);
 
@@ -526,24 +648,25 @@ function sonucOlustur(normal, uyarlamali, duzen = DUZEN) {
   });
   const noTamam = haneler.every((h) => h.durum === 'tamam');
 
+  const siklar = duzen.harfler ?? FORM.harfler;
   const cevaplar = cevapKoyu.map((d, i) => {
     const k = grupKarari(d, taban, esik);
-    const harfler = k.secilen.map((j) => FORM.harfler[j]);
+    const harfler = k.secilen.map((j) => siklar[j]);
     return { soru: i + 1, isaret: k.durum === 'tamam' ? harfler[0] : null, durum: k.durum, secilen: harfler, supheli: k.supheli };
   });
 
   const kk = grupKarari(kitapcikKoyu, taban, esik);
   const kitapcik = {
-    deger: kk.durum === 'tamam' ? DUZEN.kitapcik.baloncuklar[kk.secilen[0]].harf : null,
+    deger: kk.durum === 'tamam' ? alanBalonlari[kk.secilen[0]].harf : null,
     durum: kk.durum,
-    secilen: kk.secilen.map((j) => DUZEN.kitapcik.baloncuklar[j].harf),
+    secilen: kk.secilen.map((j) => alanBalonlari[j].harf),
     supheli: kk.supheli,
   };
 
   return {
     ogrenciNo: noTamam ? haneler.map((h) => h.deger).join('') : null,
     haneler,
-    kitapcik,
+    ...(duzen.kitapcik ? { kitapcik } : { sube: kitapcik }),
     cevaplar,
     olcumler: { taban, esik, tipik, noKoyu, cevapKoyu, kitapcikKoyu, kaymalar: duzen.kaymalar },
     duzen,
@@ -565,11 +688,12 @@ function gorselCiz(cv, duzRenkli, sonuc) {
   };
   const DUZEN = sonuc.duzen;
   sonuc.haneler.forEach((h, i) => h.secilen.forEach((d) => halka(DUZEN.ogrenciNo[i][d], h.durum === 'tamam' ? '#1a9b5b' : '#e07b00')));
-  sonuc.kitapcik.secilen.forEach((harf) => halka(
-    DUZEN.kitapcik.baloncuklar.find((b) => b.harf === harf), sonuc.kitapcik.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
+  const alan = sonuc.kitapcik ?? sonuc.sube;
+  alan.secilen.forEach((harf) => halka(
+    (DUZEN.kitapcik?.baloncuklar ?? DUZEN.sube).find((b) => b.harf === harf), alan.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
   sonuc.cevaplar.forEach((c, i) => {
     const soru = DUZEN.sorular[i];
-    c.secilen.forEach((harf) => halka(soru.baloncuklar[FORM.harfler.indexOf(harf)], c.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
+    c.secilen.forEach((harf) => halka(soru.baloncuklar.find((b) => b.harf === harf), c.durum === 'tamam' ? '#1a9b5b' : '#e07b00'));
   });
   return tuval;
 }

@@ -21,6 +21,7 @@ export default {
     const ayar = { baslik: '', duzen: 'dortlu', sayfa: 1, ...oku('kagitAyarlari', {}) };
 
     icerik.innerHTML = `
+      <a class="dns-kisayol" href="#/denemeler">🎯 <span><b>LGS / deneme optik formu mu basacaksınız?</b> Deneme bölümüne gidin.</span> ›</a>
       <div class="card">
         <h2>Cevap kâğıdı</h2>
         <p class="muted small">${FORM.soruSayisi} soru · ${FORM.harfler.join('-')} şıkları · ${FORM.haneSayisi} haneli öğrenci numarası · A/B kitapçık</p>

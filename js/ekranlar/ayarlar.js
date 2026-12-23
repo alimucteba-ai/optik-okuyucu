@@ -5,7 +5,7 @@ import { kacis, pencere, bildirim, dosyaIndir, dosyaPaylas, bugun, oku, yaz } fr
 import { onlineHazir, anahtarPenceresi, anahtarSil } from '../claude-liste.js';
 
 const boyutYaz = (b) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const sayiMetni = (s) => `${s.siniflar} sınıf, ${s.ogrenciler} öğrenci, ${s.sinavlar} sınav, ${s.sonuclar} okutulmuş kâğıt`;
+const sayiMetni = (s) => `${s.siniflar} sınıf, ${s.ogrenciler} öğrenci, ${s.sinavlar} sınav, ${s.sonuclar} okutulmuş kâğıt, ${s.denemeler ?? 0} deneme, ${s.denemeSonuclar ?? 0} deneme kâğıdı`;
 
 export default {
   baslik: 'Ayarlar ve Yedek',

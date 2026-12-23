@@ -21,6 +21,10 @@ Sunucu veya hesap gerekmez; veriler cihazda kalır ve uygulama internetsiz çal�
 | `js/rapor.js`, `js/xlsx.js` | Rapor hesapları ve Excel (.xlsx) dosyası üretimi |
 | `js/yedek.js` | Tüm verileri tek dosyaya yedekleme ve geri yükleme |
 | `js/okuyucu.js` | Fotoğraftan cevap kâğıdı okuma (köşe bulma, düzleştirme, baloncuk okuma) |
+| `js/deneme.js` | Deneme sınavları (LGS gibi, 1-4 oturum): veri modeli, şablonlar, net hesabı, öğrenci eşleme |
+| `js/deneme-form.js` | Deneme optik formunun ölçüleri ve çizimi. **Formlar basıldıktan sonra değiştirilmemeli.** |
+| `js/deneme-panel.js`, `js/deneme-rapor.js` | Deneme kâğıdı sonuç paneli; branş, öğrenci, soru ve okuma analizi, Excel |
+| `tools/deneme-test.html` | Deneme formu okumanın otomatik testi (yapay fotoğraflarla) |
 | `vendor/opencv.js` | Görüntü işleme kütüphanesi OpenCV.js 4.10 (resmî siteden, 10 MB) |
 | `ornekler/` | Deneme için örnek öğrenci listeleri ve örnek kâğıt fotoğrafları |
 | `tools/okuyucu-test.html` | Okuyucunun otomatik testi (yapay fotoğraflarla) |

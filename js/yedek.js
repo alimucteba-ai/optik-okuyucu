@@ -1,12 +1,14 @@
 // Tüm verileri tek bir dosyaya yedekleme ve geri yükleme.
 // Dosya biçimi (JSON):
-//   { uygulama: "optik-okuyucu", yedekSurumu: 1, tarih, veriler: { siniflar, ogrenciler, sinavlar, sonuclar } }
+//   { uygulama: "optik-okuyucu", yedekSurumu: 2, tarih, veriler: { siniflar, ogrenciler, sinavlar, sonuclar,
+//     denemeler, denemeSonuclar } }   (son ikisi 1. sürüm yedeklerde yoktur; boş sayılır)
 // Okunan kâğıt görüntüleri (Blob) dosyaya "data:image/jpeg;base64,..." metni olarak yazılır.
 
 import { tumVeriler, tumVerileriDegistir, TABLOLAR } from './db.js';
 
 const UYGULAMA = 'optik-okuyucu';
-const YEDEK_SURUMU = 1;
+const YEDEK_SURUMU = 2;
+const SURUM2_TABLOLARI = ['denemeler', 'denemeSonuclar'];
 
 const blobMetin = (blob) => new Promise((coz, reddet) => {
   const r = new FileReader();
@@ -30,10 +32,12 @@ function metinBlob(dataUrl) {
  */
 export async function yedekOlustur({ gorseller = true } = {}) {
   const veriler = await tumVeriler();
-  veriler.sonuclar = await Promise.all(veriler.sonuclar.map(async (s) => ({
-    ...s,
-    gorsel: gorseller && s.gorsel instanceof Blob ? await blobMetin(s.gorsel) : null,
-  })));
+  for (const t of ['sonuclar', 'denemeSonuclar']) {
+    veriler[t] = await Promise.all(veriler[t].map(async (s) => ({
+      ...s,
+      gorsel: gorseller && s.gorsel instanceof Blob ? await blobMetin(s.gorsel) : null,
+    })));
+  }
   const yedek = { uygulama: UYGULAMA, yedekSurumu: YEDEK_SURUMU, tarih: new Date().toISOString(), veriler };
   return {
     blob: new Blob([JSON.stringify(yedek)], { type: 'application/json' }),
@@ -55,6 +59,7 @@ export async function yedekOku(dosya) {
   if (yedek.yedekSurumu > YEDEK_SURUMU) {
     throw new Error('Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin.');
   }
+  if (!(yedek.yedekSurumu >= 2)) for (const t of SURUM2_TABLOLARI) yedek.veriler[t] ??= [];
   for (const t of TABLOLAR) {
     if (!Array.isArray(yedek.veriler[t])) throw new Error(`Yedek dosyası eksik ya da bozuk ("${t}" bölümü yok).`);
     if (yedek.veriler[t].some((k) => typeof k?.id !== 'number')) throw new Error(`Yedek dosyası bozuk ("${t}" kayıtlarında kimlik yok).`);
@@ -69,9 +74,9 @@ export async function yedekOku(dosya) {
 /** Doğrulanmış yedeği yükler: mevcut tüm veriler silinir, yedektekiler yazılır. */
 export async function yedekYukle(yedek) {
   const v = yedek.veriler;
-  const sonuclar = v.sonuclar.map((s) => ({
+  const gorselliYap = (liste) => liste.map((s) => ({
     ...s,
     gorsel: typeof s.gorsel === 'string' && s.gorsel.startsWith('data:') ? metinBlob(s.gorsel) : null,
   }));
-  await tumVerileriDegistir({ ...v, sonuclar });
+  await tumVerileriDegistir({ ...v, sonuclar: gorselliYap(v.sonuclar), denemeSonuclar: gorselliYap(v.denemeSonuclar) });
 }

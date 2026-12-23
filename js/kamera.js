@@ -21,9 +21,10 @@ export class KameraTarayici {
    * @param {HTMLCanvasElement} o.katman      videonun üstündeki çizim katmanı
    * @param {(mesaj:string, tur?:string) => void} o.ipucu  kullanıcıya kısa yönlendirme
    * @param {(tuval:HTMLCanvasElement) => Promise<void>} o.yakala
+   * @param {object|null} [o.cerceve]  deneme kâğıdı aranacaksa denemeCercevesi()
    */
-  constructor({ video, katman, ipucu, yakala }) {
-    Object.assign(this, { video, katman, ipucu, yakala });
+  constructor({ video, katman, ipucu, yakala, cerceve = null }) {
+    Object.assign(this, { video, katman, ipucu, yakala, cerceve });
     this.akis = null;
     this.calisiyor = false;
     this.duraklatildi = false;
@@ -96,7 +97,7 @@ export class KameraTarayici {
     this.kucuk.width = Math.round(vw * k);
     this.kucuk.height = Math.round(vh * k);
     this.kucuk.getContext('2d').drawImage(this.video, 0, 0, this.kucuk.width, this.kucuk.height);
-    const p = await koseleriBul(this.kucuk);
+    const p = await koseleriBul(this.kucuk, this.cerceve);
     if (this.duraklatildi) return;
 
     // Kâğıt kaldırılana kadar bekleme durumu

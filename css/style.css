@@ -51,7 +51,7 @@ body {
   background: var(--accent);
   color: #fff;
 }
-.topbar h1 { font-size: 1.15rem; margin: 0; font-weight: 600; }
+.topbar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; margin: 0; font-weight: 600; }
 
 .content { max-width: 720px; margin: 0 auto; padding: 16px; }
 
@@ -167,7 +167,7 @@ body {
   left: 0; right: 0; bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
@@ -241,9 +241,10 @@ body {
 .btn-tehlike { background: transparent; color: var(--danger); border: 1px solid var(--danger); margin-top: 10px; }
 .iki-dugme { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
 
-.geri { display: inline-block; color: var(--accent); text-decoration: none; font-weight: 600; margin: 0 0 10px; padding: 4px 0; }
+.geri { max-width: 100%; overflow-wrap: anywhere; display: inline-block; color: var(--accent); text-decoration: none; font-weight: 600; margin: 0 0 10px; padding: 4px 0; }
 .baslik-satir { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.sinif-ad { font-size: 1.4rem !important; margin: 0 !important; }
+.baslik-satir > div { min-width: 0; }
+.sinif-ad { overflow-wrap: anywhere; font-size: 1.4rem !important; margin: 0 !important; }
 .ikon-dugmeler { display: flex; gap: 6px; }
 .ikon-btn {
   width: 44px; height: 44px;
@@ -470,7 +471,7 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
 }
 
 /* ---------- Üst çubuk ---------- */
-.topbar-sag { display: flex; align-items: center; gap: 8px; }
+.topbar-sag { flex: none; display: flex; align-items: center; gap: 8px; }
 .topbar-ikon {
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; border-radius: 10px;
@@ -607,3 +608,67 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
   .orta-yazi { color: #f3c46a; }
 }
 #kazanimKart textarea { text-transform: none; letter-spacing: 0; font-family: inherit; font-size: 0.9rem; }
+
+/* ---------- Deneme sınavları ---------- */
+.dns-o1 { --oturum: #1d5fa8; }
+.dns-o2 { --oturum: #b04a08; }
+.dns-o3 { --oturum: #6b3fa0; }
+.dns-o4 { --oturum: #0f6d66; }
+.dns-serit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; background: var(--oturum); color: #fff; border-radius: 10px; padding: 8px 14px; margin-bottom: 12px; }
+.dns-serit b { font-size: 1.35rem; letter-spacing: 0.02em; }
+.dns-serit span { font-weight: 600; overflow-wrap: anywhere; }
+.dns-adimlar { margin: 8px 0 0; padding-left: 22px; }
+.dns-adimlar li { margin-bottom: 10px; }
+.dns-kisayol { display: flex; align-items: center; gap: 10px; background: var(--accent-soft); color: var(--text); border-radius: 10px; padding: 12px; margin-bottom: 16px; text-decoration: none; font-size: 0.92rem; }
+.dns-kisayol span { flex: 1; min-width: 0; }
+.dns-oturumlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 12px; }
+.dns-oturum-kart .dns-serit { margin-bottom: 8px; }
+.dns-oturum-kart .dns-serit b { font-size: 1.05rem; }
+.dns-sayi { font-weight: 600; margin-bottom: 4px; }
+.dns-sayi b { font-size: 1.6rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.dns-dugmeler { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.dns-buyuk { display: grid; justify-items: center; gap: 2px; padding: 14px 8px; min-height: 104px; min-width: 0; text-align: center; text-decoration: none; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.dns-buyuk-ikon { font-size: 1.6rem; line-height: 1.2; }
+.dns-buyuk small { color: var(--muted); }
+.dns-buyuk.eksik small { color: #a35a00; font-weight: 600; }
+.dns-buyuk.ana { border: 2px solid var(--accent); background: var(--accent-soft); }
+.dns-sinif { margin-bottom: 8px; }
+.dns-sinif > summary { font-weight: 700; cursor: pointer; padding: 10px 0; }
+.dns-ogrenci { padding: 8px 10px; gap: 8px; cursor: default; }
+.dns-ogrenci-ad { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 40px; color: inherit; text-decoration: none; }
+.dns-rozetler { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; max-width: 45%; }
+.dns-rozet { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 44px; padding: 2px 8px; border-radius: 8px; background: var(--oturum); color: #fff; font-weight: 700; font-size: 0.82rem; text-decoration: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dns-rozet.yok { background: var(--bg); color: var(--muted); border: 1px dashed var(--line); }
+.dns-tablo td:last-child, .dns-tablo td { font-variant-numeric: tabular-nums; }
+.dns-tablo td:first-child { font-weight: 600; }
+.dns-tablo .dns-toplam td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.dns-sik { padding: 0; }
+.dns-cevaplar { margin-top: 14px; }
+.sonuc-izgara .cevap.disi .cevap-harf { color: var(--text); }
+.dns-sayaclar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dns-sayac { background: var(--oturum); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 0.85rem; font-weight: 600; }
+.dns-sayac.eslesmeyen { background: #fff0d6; color: #8a4b00; }
+.dns-oto { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #1a7a45; color: #fff; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-weight: 600; font-size: 0.95rem; scroll-margin-top: 72px; }
+.dns-oto .btn { margin: 0; background: #fff; color: #14532f; }
+#sonucAlani { scroll-margin-top: 72px; }
+.dns-okunamayan { margin: 0 0 12px; padding-left: 20px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.dns-okunamayan li { margin-bottom: 8px; }
+.dns-duzen { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; margin: 10px 0; }
+.dns-duzen > summary { padding: 12px 0; cursor: pointer; }
+.dns-duzen > summary small { display: block; margin-top: 2px; }
+.dns-duzen .field input, .dns-ders-sayilar input { margin-top: 6px; }
+.dns-duzen input:disabled { opacity: 0.6; }
+.dns-ders { border-top: 1px solid var(--line); padding: 12px 0; }
+.dns-ders .field { margin-bottom: 8px; }
+.dns-ders-sayilar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; font-size: 0.85rem; font-weight: 600; }
+.dns-ders-sayilar input { font: inherit; font-size: 1rem; font-weight: 400; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.dns-ders .ikon-btn { color: var(--text); }
+.dns-ders .ikon-btn:disabled { opacity: 0.35; cursor: default; }
+.dns-anahtar h2 { min-width: 0; overflow-wrap: anywhere; }
+.dns-anahtar .durum { flex: none; }
+.dns-anahtar textarea { letter-spacing: 0.04em; }
+.dns-anahtar .cevap.bos { border: 2px dashed #e0a800; }
+@media (prefers-color-scheme: dark) {
+  .dns-buyuk.eksik small { color: #f3c46a; }
+  .dns-sayac.eslesmeyen { background: #3a3014; color: #f3c46a; }
+}

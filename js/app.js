@@ -13,6 +13,14 @@ import raporEkrani from './ekranlar/rapor.js';
 import ayarlarEkrani from './ekranlar/ayarlar.js';
 import zipgradeEkrani from './ekranlar/zipgrade.js';
 import ogrenciEkrani from './ekranlar/ogrenci.js';
+import denemelerEkrani from './ekranlar/denemeler.js';
+import denemeEkrani from './ekranlar/deneme.js';
+import denemeDuzenleEkrani from './ekranlar/deneme-duzenle.js';
+import denemeFormEkrani from './ekranlar/deneme-form.js';
+import denemeOkutEkrani from './ekranlar/deneme-okut.js';
+import denemeSonucEkrani from './ekranlar/deneme-sonuc.js';
+import denemeRaporEkrani from './ekranlar/deneme-rapor.js';
+import denemeOgrenciEkrani from './ekranlar/deneme-ogrenci.js';
 
 const icerik = document.getElementById('icerik');
 const baslik = document.getElementById('baslik');
@@ -34,6 +42,15 @@ const ekranlar = {
   rapor: { ...raporEkrani, sekme: 'sinavlar' },
   ayarlar: { ...ayarlarEkrani, sekme: null },
   form: { ...formEkrani, sekme: 'form' },
+  denemeler: { ...denemelerEkrani, sekme: 'denemeler' },
+  deneme: { ...denemeEkrani, sekme: 'denemeler' },
+  'deneme-yeni': { ...denemeDuzenleEkrani, sekme: 'denemeler' },
+  'deneme-duzenle': { ...denemeDuzenleEkrani, sekme: 'denemeler' },
+  'deneme-form': { ...denemeFormEkrani, sekme: 'denemeler' },
+  'deneme-okut': { ...denemeOkutEkrani, sekme: 'denemeler' },
+  'deneme-sonuc': { ...denemeSonucEkrani, sekme: 'denemeler' },
+  'deneme-rapor': { ...denemeRaporEkrani, sekme: 'denemeler' },
+  'deneme-ogrenci': { ...denemeOgrenciEkrani, sekme: 'denemeler' },
 };
 
 let sayac = 0;

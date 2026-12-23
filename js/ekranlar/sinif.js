@@ -116,7 +116,7 @@ export default {
       });
 
       el.querySelector('#oSil')?.addEventListener('click', async () => {
-        if (!confirm(`${o.ad} ${o.soyad} (${o.no}) silinsin mi?`)) return;
+        if (!confirm(`${o.ad} ${o.soyad} (${o.no}) silinsin mi? Okutulmuş sınav ve deneme kâğıtları sahipsiz kalır, sıralamaya girmez.`)) return;
         await ogrenciSil(o.id);
         kapat();
         bildirim('Öğrenci silindi.');
@@ -328,7 +328,7 @@ export default {
       yenidenCiz();
     });
     icerik.querySelector('#sinifSilBtn').addEventListener('click', async () => {
-      if (!confirm(`"${sinif.ad}" sınıfı ve içindeki ${ogrenciler.length} öğrenci silinsin mi? Bu işlem geri alınamaz.`)) return;
+      if (!confirm(`"${sinif.ad}" sınıfı ve içindeki ${ogrenciler.length} öğrenci silinsin mi? Bu öğrencilerin okutulmuş sınav ve deneme kâğıtları sahipsiz kalır, sıralamaya girmez. Bu işlem geri alınamaz.`)) return;
       await sinifSil(sinifId);
       bildirim('Sınıf silindi.');
       location.hash = '#/siniflar';

@@ -1,0 +1,85 @@
+/* Deneme raporu ve öğrenci karnesi (temel sınıflar css/style.css içinde) */
+.dr-bolumler { display: flex; margin-bottom: 10px; }
+.dr-bolumler button { flex: 1; min-height: 44px; padding: 8px 4px; font-size: 0.95rem; }
+.dr-siniflar { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 14px; }
+.dr-siniflar button { flex: none; min-height: 40px; }
+.dr-secim {
+  width: 100%; font: inherit; padding: 10px 12px; margin-bottom: 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+}
+#denemeRapor .iki-dugme, #denemeKarne .iki-dugme { margin-bottom: 12px; }
+#denemeKarne .iki-dugme .btn { padding: 0 10px; text-align: center; }
+.dr-ust-bosluk { margin-top: 12px; }
+
+/* Geniş tablo kendi kutusunda kayar; ad sütunu solda sabit kalır */
+.dr-tablo { font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.dr-tablo th, .dr-tablo td { padding: 7px 8px; white-space: nowrap; }
+.dr-tablo td:first-child { font-weight: 400; }
+.dr-tablo .dr-ad {
+  position: sticky; left: 0; z-index: 1; background: var(--surface);
+  min-width: 118px; max-width: 170px; white-space: normal; overflow-wrap: anywhere; text-align: left; font-weight: 600;
+}
+.dr-tablo thead .dr-ad { z-index: 2; }
+.dr-tablo tfoot th, .dr-tablo tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+.dr-eksik td { color: var(--muted); }
+.dr-sirala { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 6px 0; cursor: pointer; white-space: nowrap; }
+.dr-sirala.secili { color: var(--accent); }
+.dr-rozet {
+  display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border-radius: 6px;
+  background: #fff0d6; color: #8a4b00; font-size: 0.75rem; font-weight: 700;
+}
+.dr-rozet-sade { background: var(--accent-soft); color: var(--accent); }
+
+/* Çubuklar */
+.dr-cubuk-satir { display: grid; grid-template-columns: 76px 1fr minmax(86px, max-content); align-items: center; gap: 8px; margin: 5px 0; font-size: 0.88rem; }
+.dr-cubuk-ad { overflow-wrap: anywhere; min-width: 0; }
+.dr-cubuk { height: 14px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.dr-cubuk span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.dr-cubuk-deger { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dr-cubuk-deger .muted { font-weight: 400; }
+.dr-cubuk-satir.soluk { opacity: 0.55; }
+.dr-ort .dr-cubuk span { background: var(--muted); }
+.dr-gelisim { grid-template-columns: minmax(90px, 34%) 1fr max-content; }
+
+/* Soru analizi */
+.analiz-tablo .dr-celdirici { color: var(--danger); font-weight: 700; text-decoration: underline; }
+.dr-kim a { text-decoration: none; }
+.dr-zorlar, .dr-kagitlar { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.dr-zorlar .liste-oge, .dr-kagitlar .liste-oge { padding: 10px 12px; }
+.dr-yanlis { color: var(--danger); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.dr-yanlis .muted { font-size: 0.85rem; font-weight: 400; }
+
+.dr-ac { margin-top: 12px; }
+.dr-liste { margin: 8px 0 0; padding-left: 20px; font-size: 0.92rem; }
+.dr-liste li { padding: 2px 0; overflow-wrap: anywhere; }
+.dr-hatalar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.dr-hatalar li { background: var(--bg); border-radius: 8px; padding: 5px 8px; font-size: 0.88rem; white-space: nowrap; }
+
+@media (prefers-color-scheme: dark) {
+  .dr-rozet { background: #3a3014; color: #f3c46a; }
+  .dr-rozet-sade { background: var(--accent-soft); color: var(--accent); }
+  .analiz-tablo .dr-celdirici, .dr-yanlis { color: #ff8a80; }
+}
+
+/* ---------- Karne (yalnızca yazdırılır) ---------- */
+/* Renkler sabit: koyu temada da beyaz kâğıda koyu yazı basılsın */
+.dr-karne { box-sizing: border-box; width: 210mm; padding: 11mm 13mm 8mm; background: #fff; color: #111; font-size: 9.5pt; line-height: 1.35; }
+.dr-karne h1 { font-size: 15pt; margin: 0; }
+.dr-karne h2 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+.dr-karne h2 small { font-weight: 400; font-size: 8.5pt; }
+.dr-karne p { margin: 1.5mm 0; }
+.dr-karne header { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 0.6mm solid #111; padding-bottom: 2.5mm; }
+.dr-karne header p { margin: 0.5mm 0 0; }
+.dr-karne-kisi { text-align: right; }
+.dr-karne-kisi b { font-size: 13pt; }
+.dr-karne-ozet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0; }
+.dr-karne-ozet div { border: 0.3mm solid #777; border-radius: 2mm; padding: 2mm 3mm; }
+.dr-karne-ozet span { display: block; font-size: 8.5pt; }
+.dr-karne-ozet b { font-size: 14pt; }
+.dr-karne table { width: 100%; border-collapse: collapse; }
+.dr-karne th, .dr-karne td { border: 0.2mm solid #999; padding: 1.1mm 1.5mm; text-align: center; }
+.dr-karne tbody th, .dr-karne tfoot th, .dr-karne thead th:first-child { text-align: left; }
+.dr-karne tr { break-inside: avoid; }
+.dr-karne-hatalar { font-size: 9pt; }
+.dr-karne-hatalar span { display: inline-block; white-space: nowrap; margin-right: 2.2mm; }
+.dr-karne footer { margin-top: 4mm; font-size: 8pt; border-top: 0.2mm solid #999; padding-top: 1.5mm; }

@@ -10,9 +10,10 @@
 //                  kitapcik ("A"/"B"/null), kitapcikOkunan, secimler (["A","","AB",...]),
 //                  okunanSecimler (ilk okuma; düzeltmeleri göstermek için), supheli ([bool]),
 //                  puan, toplamPuan, dogru, yanlis, bos, coklu, gorsel (JPEG Blob), zaman }
+//   denemeler, denemeSonuclar : bkz. deneme.js
 
 const DB_AD = 'optik-okuyucu';
-const DB_SURUM = 3; // 1: sınıflar + öğrenciler, 2: + sınavlar, 3: + sonuçlar
+const DB_SURUM = 4; // 1: sınıflar + öğrenciler, 2: + sınavlar, 3: + sonuçlar, 4: + denemeler + denemeSonuclar
 
 let baglanti = null;
 
@@ -36,6 +37,13 @@ function ac() {
         if (!d.objectStoreNames.contains('sonuclar')) {
           const s = d.createObjectStore('sonuclar', { keyPath: 'id', autoIncrement: true });
           s.createIndex('sinavId', 'sinavId');
+        }
+        if (!d.objectStoreNames.contains('denemeler')) {
+          d.createObjectStore('denemeler', { keyPath: 'id', autoIncrement: true });
+        }
+        if (!d.objectStoreNames.contains('denemeSonuclar')) {
+          const s = d.createObjectStore('denemeSonuclar', { keyPath: 'id', autoIncrement: true });
+          s.createIndex('denemeId', 'denemeId');
         }
       };
       r.onblocked = () => reddet(new Error('Uygulama başka bir sekmede açık. Diğer sekmeleri kapatıp sayfayı yenileyin.'));
@@ -254,9 +262,89 @@ export async function sonuclariDonustur(sinavId, fn) {
   return liste.length;
 }
 
+// ---------- Denemeler ----------
+
+/** Tüm denemeler, en yeni tarih önce. */
+export async function denemeleriGetir() {
+  const d = await ac();
+  const liste = await bekle(d.transaction('denemeler').objectStore('denemeler').getAll());
+  return liste.sort((a, b) => (b.tarih || '').localeCompare(a.tarih || '') || b.olusturma - a.olusturma);
+}
+
+export async function denemeGetir(id) {
+  if (!gecerliId(id)) return null;
+  const d = await ac();
+  return (await bekle(d.transaction('denemeler').objectStore('denemeler').get(id))) ?? null;
+}
+
+/** Yeni deneme ekler ya da (id varsa) günceller; id döndürür. */
+export async function denemeKaydet(deneme) {
+  const d = await ac();
+  const kayit = { ...deneme };
+  if (kayit.id == null) { delete kayit.id; kayit.olusturma = Date.now(); }
+  return bekle(d.transaction('denemeler', 'readwrite').objectStore('denemeler').put(kayit));
+}
+
+/** Denemeyi ve okutulmuş bütün kâğıtlarını siler. */
+export async function denemeSil(id) {
+  const d = await ac();
+  const tx = d.transaction(['denemeler', 'denemeSonuclar'], 'readwrite');
+  tx.objectStore('denemeler').delete(id);
+  const anahtarlar = await bekle(tx.objectStore('denemeSonuclar').index('denemeId').getAllKeys(id));
+  for (const k of anahtarlar) tx.objectStore('denemeSonuclar').delete(k);
+  return bitir(tx);
+}
+
+/** Denemenin okutulmuş kâğıtları (oturum başına ayrı kayıt), okutma sırasıyla. */
+export async function denemeSonuclari(denemeId) {
+  const d = await ac();
+  const liste = await bekle(d.transaction('denemeSonuclar').objectStore('denemeSonuclar').index('denemeId').getAll(denemeId));
+  return liste.sort((a, b) => a.zaman - b.zaman);
+}
+
+export async function denemeSonucGetir(id) {
+  if (!gecerliId(id)) return null;
+  const d = await ac();
+  return (await bekle(d.transaction('denemeSonuclar').objectStore('denemeSonuclar').get(id))) ?? null;
+}
+
+/**
+ * Kâğıdı kaydeder; id döndürür. Öğrencinin aynı oturumda başka kaydı varsa o silinir:
+ * öğrenci + oturum başına tek kâğıt kalır (üzerine yazma onayı ekranda önceden alınmalıdır).
+ */
+export async function denemeSonucKaydet(kayit) {
+  const d = await ac();
+  const k = { ...kayit };
+  if (k.id == null) delete k.id;
+  const tx = d.transaction('denemeSonuclar', 'readwrite');
+  const s = tx.objectStore('denemeSonuclar');
+  if (k.ogrenciId != null) {
+    const ayni = await bekle(s.index('denemeId').getAll(k.denemeId));
+    for (const x of ayni) if (x.ogrenciId === k.ogrenciId && x.oturum === k.oturum && x.id !== k.id) s.delete(x.id);
+  }
+  const id = await bekle(s.put(k));
+  await bitir(tx);
+  return id;
+}
+
+export async function denemeSonucSil(id) {
+  const d = await ac();
+  const tx = d.transaction('denemeSonuclar', 'readwrite');
+  tx.objectStore('denemeSonuclar').delete(id);
+  return bitir(tx);
+}
+
+/** Denemeye giren sınıfların bütün öğrencileri, sinifAdi ile (sınıf, sonra numara sırasında). */
+export async function denemeOgrencileri(deneme) {
+  const siniflar = (await siniflariGetir()).filter((s) => deneme.sinifIds.includes(s.id));
+  const listeler = await Promise.all(siniflar.map(async (s) =>
+    (await ogrencileriGetir(s.id)).map((o) => ({ ...o, sinifAdi: s.ad }))));
+  return listeler.flat();
+}
+
 // ---------- Yedekleme ----------
 
-export const TABLOLAR = ['siniflar', 'ogrenciler', 'sinavlar', 'sonuclar'];
+export const TABLOLAR = ['siniflar', 'ogrenciler', 'sinavlar', 'sonuclar', 'denemeler', 'denemeSonuclar'];
 
 /** Tüm tabloların tüm kayıtları. */
 export async function tumVeriler() {

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Deneme kâğıdı okuma testi</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    table { border-collapse: collapse; font-size: 14px; } th, td { border: 1px solid #ccd; padding: 4px 8px; text-align: left; }
+    .ok { color: #1a7a45; font-weight: 700; } .hata { color: #b3261e; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Deneme kâğıdı okuma testi (yapay fotoğraflar)</h1>
+  <p>?sablon=lgs|tek &amp;sik=4|5 &amp;tekrar=1</p>
+  <p id="durum"></p>
+  <div id="cikti"></div>
+  <script>window.TEST_KUTUPHANE = true;</script>
+  <script type="module" src="okuyucu-test.js"></script>
+  <script type="module" src="deneme-test.js"></script>
+</body>
+</html>
