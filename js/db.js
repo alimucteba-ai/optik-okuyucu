@@ -415,8 +415,12 @@ export async function ogrenciGecmisi(ogrenciId) {
   };
 }
 
-/** Birden çok öğrencinin sınav kayıtları tek okumada: Map(ogrenciId → [{sonuc, sinav}]). */
-export async function ogrencilerinGecmisi(ogrenciIdleri) {
+/**
+ * Sınıfın bütün sınav durumu tek okumada.
+ * uygulanan: sınıfın en az bir kâğıdı okutulmuş sınavları (eskiden yeniye); eslesmeyen: öğrencisi belirsiz kâğıtlar.
+ */
+export async function sinifDurumu(sinifId) {
+  const ogrenciler = await ogrencileriGetir(sinifId);
   const d = await ac();
   const tx = d.transaction(['sinavlar', 'sonuclar'], 'readonly');
   const [sinavlar, sonuclar] = await Promise.all([
@@ -424,10 +428,20 @@ export async function ogrencilerinGecmisi(ogrenciIdleri) {
     bekle(tx.objectStore('sonuclar').getAll()),
   ]);
   const sinavIle = new Map(sinavlar.map((s) => [s.id, s]));
-  const gecmis = new Map(ogrenciIdleri.map((id) => [id, []]));
+  const gecmis = new Map(ogrenciler.map((o) => [o.id, []]));
+  const okutulan = new Set();
+  const bos = new Map();
   for (const sonuc of sonuclar) {
     const sinav = sinavIle.get(sonuc.sinavId);
-    if (sinav) gecmis.get(sonuc.ogrenciId)?.push({ sonuc, sinav });
+    if (!sinav) continue;
+    okutulan.add(sinav.id);
+    if (gecmis.has(sonuc.ogrenciId)) gecmis.get(sonuc.ogrenciId).push({ sonuc, sinav });
+    else if (sinav.sinifId === sinifId) bos.set(sinav.id, (bos.get(sinav.id) ?? 0) + 1);
   }
-  return gecmis;
+  return {
+    ogrenciler, gecmis,
+    uygulanan: sinavlar.filter((s) => s.sinifId === sinifId && okutulan.has(s.id))
+      .sort((a, b) => (a.tarih || '').localeCompare(b.tarih || '') || a.ad.localeCompare(b.ad, 'tr', { numeric: true })),
+    eslesmeyen: [...bos].map(([id, adet]) => ({ sinav: sinavIle.get(id), adet })),
+  };
 }

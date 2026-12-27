@@ -723,3 +723,22 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
 .ke-secenekler h3 { position: sticky; top: 0; margin: 0; padding: 8px 0; font-size: 0.88rem; color: var(--muted); background: var(--surface); }
 .ke-secenekler button { display: block; width: 100%; min-height: 48px; padding: 8px 4px; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
 .ke-secenekler button:active { background: var(--accent-soft); }
+
+/* ---------- Tarihli plan, karekod ve öğrencinin link sayfası ---------- */
+.cp-kagit svg.cp-kare { flex: none; width: 36mm; height: 36mm; margin: -3mm -2mm -1mm 0; break-after: auto; page-break-after: auto; }
+.cp-kagit .cp-ad b { font-size: 13pt; }
+.cp-gun { white-space: nowrap; }
+.cp-girmeyen dt { font-weight: 600; margin-top: 10px; }
+.cp-girmeyen dd { margin: 2px 0 0; color: var(--muted); }
+.ps-hafta > summary { cursor: pointer; }
+.ps-sayi { margin-left: 6px; white-space: nowrap; font-weight: 700; color: var(--accent); }
+.ps-gun { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.ps-hafta > summary + .ps-gun { margin-top: 12px; }
+.ps-gun label { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.ps-gun input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--accent); }
+.ps-gun label b, .ps-gun label small { display: block; }
+.ps-gun p, .ps-gun details { margin: 6px 0 0 36px; }
+.ps-gun ul { margin: 6px 0 0; padding-left: 18px; }
+.ps-bugun { background: var(--accent-soft); margin: 0 -8px; padding: 12px 8px; border-radius: 8px; }
+.ps-hafta .field { margin-top: 12px; }
+.ps-hafta textarea { text-transform: none; font-family: inherit; letter-spacing: normal; }

@@ -68,7 +68,7 @@ export default {
             <span class="muted small">No ${kacis(ogrenci.no)} · ${kacis(ogrenci.sinifAdi ?? '')}</span>
           </div>
         </div>
-        ${kazanimlar.length ? `<a class="btn" href="#/calisma/${ogrenci.id}">📝 Eksikleri ve çalışma planı</a>` : ''}
+        <a class="btn" href="#/calisma/${ogrenci.id}">📝 Eksikleri ve çalışma planı</a>
       </div>
 
       ${satirlar.length ? `
