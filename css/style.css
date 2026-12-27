@@ -742,3 +742,29 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
 .ps-bugun { background: var(--accent-soft); margin: 0 -8px; padding: 12px 8px; border-radius: 8px; }
 .ps-hafta .field { margin-top: 12px; }
 .ps-hafta textarea { text-transform: none; font-family: inherit; letter-spacing: normal; }
+
+/* ---------- Eksik kazanımlardan örnek sorular ---------- */
+.os-soru { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.os-soru > p { margin: 0 0 4px; }
+.os-siklar { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px 12px; }
+.os-siklar.os-iki { grid-template-columns: 1fr 1fr; }
+.os-sekil { display: block; width: 100%; max-width: 380px; margin: 8px auto; border-radius: 6px; }
+.os-tablo { border-collapse: collapse; margin: 8px auto; overflow-wrap: normal; }
+.os-tablo th, .os-tablo td { border: 1px solid currentColor; padding: 3px 8px; text-align: center; }
+.os-kagit { color: #111; background: #fff; font-size: 9.5pt; line-height: 1.35; page: os-sayfa; break-after: page; }
+.os-kagit:last-child { break-after: auto; }
+.os-kagit header { border-bottom: 0.6mm solid #111; margin-bottom: 3mm; }
+.os-kagit h1 { font-size: 15pt; margin: 0; }
+.os-kagit h2 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+.os-kagit header p { margin: 1mm 0 2mm; }
+.os-kagit .os-sutun { columns: 2; column-gap: 8mm; column-rule: 0.2mm solid #999; }
+.os-kagit .os-soru { break-inside: avoid; padding: 0 0 5mm; border: 0; }
+.os-kagit .os-konu { font-size: 7.5pt; color: #555; margin: 0 0 1mm; }
+.os-kagit svg.os-sekil { width: 100%; max-width: 78mm; height: auto; margin: 2mm auto; break-after: auto; page-break-after: auto; }
+.os-kagit .os-tablo { font-size: 8.8pt; }
+.os-kagit .os-tablo th, .os-kagit .os-tablo td { border: 0.2mm solid #555; padding: 0.7mm 1.6mm; }
+.os-kagit > table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+.os-kagit > table th, .os-kagit > table td { border: 0.2mm solid #999; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+.os-kagit tr { break-inside: avoid; }
+.os-cevaplar span { display: inline-block; margin-right: 2mm; }
+@page os-sayfa { size: A4 portrait; margin: 11mm 12mm; }

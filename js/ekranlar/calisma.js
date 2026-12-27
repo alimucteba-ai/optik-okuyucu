@@ -3,6 +3,7 @@ import { ogrenciGetir, sinifDurumu, sinifGetir } from '../db.js';
 import { planOlustur, gunMetni, gunYazisi, haftalaraBol, aralikHatasi, kisaSinavAdi, yanlisYazisi, HEDEF, VARSAYILAN_TARIH, PLANSIZ_SINIR } from '../calisma-plani.js';
 import { planLinki, telefonDuzelt, whatsappLinki } from '../calisma-link.js';
 import { karekodSvg } from '../karekod.js';
+import { testSorulari, soruOnizleme, testKagidi, anahtarKagidi } from '../soru-testi.js';
 import { kazanimParcala, kazanimVar } from '../kazanim.js';
 import { kacis, puanYaz, tarihYaz, oku, yaz, bildirim } from '../ui.js';
 
@@ -64,7 +65,7 @@ export default {
   },
   /** Başka ekrana geçince planlar yazdırma alanında kalmasın. */
   kapat() {
-    document.getElementById('yazdirAlani')?.querySelectorAll('.cp-kagit').forEach((x) => x.remove());
+    document.getElementById('yazdirAlani')?.querySelectorAll('.cp-kagit, .os-kagit').forEach((x) => x.remove());
   },
 };
 
@@ -86,6 +87,7 @@ async function ogrenciCiz(icerik, id, ayar, yenile) {
       <p>${kacis(k.oneri)}</p>
       <p class="small"><b>Yeniden çöz:</b> ${kacis(yanlisYazisi(k.sinavlar))}</p>
     </li>`;
+  const sorular = testSorulari(plan);
   const link = plan.plansiz ? '' : linkVer(o, o.sinifAdi, plan, ayar);
 
   icerik.innerHTML = `
@@ -101,6 +103,11 @@ async function ogrenciCiz(icerik, id, ayar, yenile) {
           <button class="btn btn-secondary" id="kopyalaBtn">🔗 Linki kopyala</button>
         </div>`}
     </div>
+    ${sorular.length ? `<div class="card"><h2>Eksiklerinden örnek sorular</h2>
+      <p class="muted small">En önemli eksiklerinden başlayarak ${sorular.length} soru. Öğrenci kâğıdında cevap yoktur.</p>
+      <div class="iki-dugme"><button class="btn" id="testBtn">📝 Testi yazdır</button>
+        <button class="btn btn-secondary" id="anahtarBtn">🔑 Cevap anahtarı</button></div>
+      <details><summary><b>Soruları gör</b></summary>${soruOnizleme(sorular)}</details></div>` : ''}
     ${plan.plansiz ? '' : ayarKarti(ayar)}
     ${eslesmeyenUyarisi(durum)}
     ${eksikSinav.length ? `<div class="uyari-kutu">⚠️ Kazanımları girilmemiş ${eksikSinav.length} sınav plana katılmadı:
@@ -124,6 +131,8 @@ async function ogrenciCiz(icerik, id, ayar, yenile) {
   if (plan.plansiz) return;
   ayarBagla(icerik, yenile);
   icerik.querySelector('#yazdirBtn').addEventListener('click', () => yazdir(planKagidi(o, o.sinifAdi, plan, ayar)));
+  icerik.querySelector('#testBtn')?.addEventListener('click', () => yazdir(testKagidi(o, o.sinifAdi, sorular)));
+  icerik.querySelector('#anahtarBtn')?.addEventListener('click', () => yazdir(anahtarKagidi(o.sinifAdi ?? '', [{ o, sorular }])));
   icerik.querySelector('#kopyalaBtn').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); bildirim('Link kopyalandı.'); } catch { prompt('Linki buradan kopyalayın:', link); }
   });
@@ -141,6 +150,7 @@ async function sinifCiz(icerik, sinifId, ayar, yenile) {
     return { o, girmedigi, plan: planOlustur(durum.gecmis.get(o.id), { ...ayar, girmedigi }) };
   });
   const planli = liste.filter((x) => !x.plan.plansiz);
+  const testli = planli.map((x) => ({ ...x, sorular: testSorulari(x.plan) })).filter((x) => x.sorular.length);
   const plansiz = liste.filter((x) => x.plan.plansiz);
   const eksikYazi = ({ plan }) => (!plan.sinavSayisi ? 'Kazanımı girilmiş sınavı yok'
     : plan.eksikler.length ? `${plan.eksikler.length} eksik: ${plan.eksikler.slice(0, 3).map(konuAdi).join('; ')}${plan.eksikler.length > 3 ? '…' : ''}`
@@ -162,6 +172,10 @@ async function sinifCiz(icerik, sinifId, ayar, yenile) {
       <p class="muted small">${liste.length} öğrenciden ${planli.length} tanesi için plan hazır. Linkli kopyayı göndermek için öğrenciye dokunun; yazdırılan kâğıtta aynı link karekod olarak vardır.</p>
       ${planli.length ? `<button class="btn" id="yazdirBtn">🖨️ Hepsini yazdır (${planli.length} öğrenci)</button>` : ''}
     </div>
+    ${testli.length ? `<div class="card"><h2>Eksiklerinden örnek sorular</h2>
+      <p class="muted small">Her öğrenciye kendi eksik kazanımlarından en çok 12 soru. Cevaplar ayrı kâğıttadır.</p>
+      <div class="iki-dugme"><button class="btn" id="testBtn">📝 Testleri yazdır (${testli.length})</button>
+        <button class="btn btn-secondary" id="anahtarBtn">🔑 Cevap anahtarı</button></div></div>` : ''}
     ${ayarKarti(ayar)}
     ${eslesmeyenUyarisi(durum)}
     ${girmeyenler.length ? `<details class="card"><summary><b>Denemelere girmeyenler</b> <span class="muted small">${durum.uygulanan.length} sınav uygulandı</span></summary>
@@ -172,6 +186,8 @@ async function sinifCiz(icerik, sinifId, ayar, yenile) {
       <p class="muted small">${PLANSIZ_SINIR} veya daha fazla denemeye girmeyenler.</p>
       <div class="liste">${plansiz.map(satir).join('')}</div>` : ''}`;
   ayarBagla(icerik, yenile);
+  icerik.querySelector('#testBtn')?.addEventListener('click', () => yazdir(testli.map((x) => testKagidi(x.o, sinif.ad, x.sorular)).join('')));
+  icerik.querySelector('#anahtarBtn')?.addEventListener('click', () => yazdir(anahtarKagidi(`${sinif.ad} · ${testli.length} öğrenci`, testli)));
   icerik.querySelector('#yazdirBtn')?.addEventListener('click', () => yazdir(planli.map((x) => planKagidi(x.o, sinif.ad, x.plan, ayar)).join('')));
 }
 
