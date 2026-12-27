@@ -414,3 +414,20 @@ export async function ogrenciGecmisi(ogrenciId) {
     kayitlar: kendi.map((sonuc) => ({ sonuc, sinav: sinavIle.get(sonuc.sinavId), tumu: sinavSonuc.get(sonuc.sinavId) || [] })),
   };
 }
+
+/** Birden çok öğrencinin sınav kayıtları tek okumada: Map(ogrenciId → [{sonuc, sinav}]). */
+export async function ogrencilerinGecmisi(ogrenciIdleri) {
+  const d = await ac();
+  const tx = d.transaction(['sinavlar', 'sonuclar'], 'readonly');
+  const [sinavlar, sonuclar] = await Promise.all([
+    bekle(tx.objectStore('sinavlar').getAll()),
+    bekle(tx.objectStore('sonuclar').getAll()),
+  ]);
+  const sinavIle = new Map(sinavlar.map((s) => [s.id, s]));
+  const gecmis = new Map(ogrenciIdleri.map((id) => [id, []]));
+  for (const sonuc of sonuclar) {
+    const sinav = sinavIle.get(sonuc.sinavId);
+    if (sinav) gecmis.get(sonuc.ogrenciId)?.push({ sonuc, sinav });
+  }
+  return gecmis;
+}

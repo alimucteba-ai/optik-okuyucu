@@ -1,6 +1,6 @@
 // Service worker: uygulamanın internetsiz çalışmasını sağlar.
 // Yeni bir sürüm yayınladığınızda SURUM değerini bir artırın.
-const SURUM = 'v16';
+const SURUM = 'v17';
 const ONBELLEK = `optik-${SURUM}`;
 
 const KABUK = [
@@ -48,6 +48,9 @@ const KABUK = [
   'js/ekranlar/deneme-sonuc.js',
   'js/ekranlar/deneme-rapor.js',
   'js/ekranlar/deneme-ogrenci.js',
+  'js/ekranlar/calisma.js',
+  'js/calisma-plani.js',
+  'js/calisma-onerileri.js',
   'js/kazanim.js',
   'js/kazanim-hazir.js',
   'js/rapor.js',

@@ -13,6 +13,7 @@ import raporEkrani from './ekranlar/rapor.js';
 import ayarlarEkrani from './ekranlar/ayarlar.js';
 import zipgradeEkrani from './ekranlar/zipgrade.js';
 import ogrenciEkrani from './ekranlar/ogrenci.js';
+import calismaEkrani from './ekranlar/calisma.js';
 import denemelerEkrani from './ekranlar/denemeler.js';
 import denemeEkrani from './ekranlar/deneme.js';
 import denemeDuzenleEkrani from './ekranlar/deneme-duzenle.js';
@@ -35,6 +36,7 @@ const ekranlar = {
   siniflar: { ...siniflarEkrani, sekme: 'siniflar' },
   sinif: { ...sinifEkrani, sekme: 'siniflar' },
   ogrenci: { ...ogrenciEkrani, sekme: 'siniflar' },
+  calisma: { ...calismaEkrani, sekme: 'siniflar' },
   tara: { ...okutSecEkrani, sekme: 'tara' },
   okut: { ...okutEkrani, sekme: 'tara' },
   dene: { ...taraEkrani, sekme: 'tara' },

@@ -40,6 +40,7 @@ export default {
           <button class="btn btn-secondary" id="aktarBtn">📥 Dosyadan aktar</button>
         </div>
         <button class="btn btn-secondary" id="fotoAktarBtn">📷 Listeyi fotoğraftan oku</button>
+        ${ogrenciler.length ? `<a class="btn btn-secondary" href="#/calisma/s${sinifId}">📝 Eksikler ve çalışma planları</a>` : ''}
         <input type="file" id="dosya" accept=".xlsx,.csv,.txt,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         <p class="muted small">Excel (.xlsx) veya CSV dosyasında <b>Okul No</b>, <b>Ad</b>, <b>Soyad</b> sütunları olmalı. 4 haneden kısa numaraların başına sıfır eklenir (58 → 0058).
         <b>📷 Fotoğraftan okuma</b> (el yazısı ya da basılı liste) internet ve Claude API anahtarı ister; okunanları aktarmadan önce kontrol edip düzeltebilirsiniz.</p>

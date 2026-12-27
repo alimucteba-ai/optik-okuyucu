@@ -672,3 +672,33 @@ button.cevap { font: inherit; color: inherit; cursor: pointer; text-align: left;
   .dns-buyuk.eksik small { color: #f3c46a; }
   .dns-sayac.eslesmeyen { background: #3a3014; color: #f3c46a; }
 }
+
+/* ---------- Çalışma planı ---------- */
+.cp-konular { list-style: none; margin: 0; padding: 0; }
+.cp-konu { padding: 12px 0; border-top: 1px solid var(--line); }
+.cp-konu p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.cp-konu-ust { display: flex; justify-content: space-between; gap: 12px; }
+.cp-gunler { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; margin: 0; }
+.cp-gunler dt { color: var(--muted); }
+.cp-gunler dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Yazdırılan plan: renkler sabit, koyu temada da beyaz kâğıda koyu yazı */
+.cp-kagit { box-sizing: border-box; width: 210mm; padding: 11mm 13mm 8mm; background: #fff; color: #111; font-size: 9pt; line-height: 1.3; break-after: page; }
+.cp-kagit:last-child { break-after: auto; }
+.cp-kagit h1 { font-size: 15pt; margin: 0; }
+.cp-kagit h2 { font-size: 11pt; margin: 4mm 0 1.5mm; }
+.cp-kagit p { margin: 1.5mm 0; }
+.cp-kagit header { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 0.6mm solid #111; padding-bottom: 2.5mm; }
+.cp-kagit header p { margin: 0.5mm 0 0; }
+.cp-kisi { text-align: right; }
+.cp-kisi b { font-size: 13pt; }
+.cp-kagit table { width: 100%; border-collapse: collapse; }
+.cp-kagit th, .cp-kagit td { border: 0.2mm solid #999; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+.cp-kagit tr { break-inside: avoid; }
+.cp-kagit tbody th { font-weight: 600; }
+.cp-kagit tbody + tbody { border-top: 0.6mm solid #111; }
+.cp-kagit .cp-orta, .cp-kagit .cp-kutu { text-align: center; }
+.cp-kagit .cp-kutu { font-size: 11pt; line-height: 1; }
+.cp-sik { font-size: 8.2pt; line-height: 1.25; padding-top: 8mm; }
+.cp-sik th, .cp-sik td { padding: 0.6mm 1.2mm; }
+.cp-sik h2 { margin-top: 3mm; }
