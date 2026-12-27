@@ -110,7 +110,7 @@ export default {
           ${hatali.length ? `<h3 class="ara-baslik">Hata yaptığı kazanımlar (${hatali.length})</h3><div class="kazanim-liste">${hatali.map((g, i) => kazanimOge(g, i === 0)).join('')}</div>` : ''}
           ${tamam.length ? `<details class="okutulmayan"><summary>Tamamen doğru yaptığı kazanımlar (${tamam.length})</summary><div class="kazanim-liste">${tamam.map((g) => kazanimOge(g)).join('')}</div></details>` : ''}
           ${kazanimsizSinav ? `<p class="muted small">${kazanimsizSinav} sınavın kazanımları girilmediği için bu tabloya katılmadı.</p>` : ''}`
-        : `<p class="muted">Girdiği sınavlara kazanım girilmemiş. Sınavı açıp <b>✏️ Düzenle → Kazanımlar</b> bölümünden girin; Mozaik denemeleri için hazır listeler var.</p>`}
+        : `<p class="muted">Girdiği sınavlara kazanım girilmemiş. Sınavı açıp <b>🧩 Kazanımları eşleştir</b>’e dokunun; Mozaik denemeleri için hazır listeler var.</p>`}
       </div>` : `
       <div class="card empty">
         <div class="big" aria-hidden="true">📄</div>

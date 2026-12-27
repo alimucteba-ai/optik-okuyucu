@@ -54,6 +54,7 @@ export default {
         </dl>
         ${!kazanimVar(sinav) && hazir ? `<div class="bilgi-kutu">Bu sınavın cevap anahtarı <b>${kacis(hazir.ad)}</b> ile aynı.
           <button type="button" class="btn btn-secondary btn-ince" id="hazirEkle">Kazanımlarını ekle</button></div>` : ''}
+        <a class="btn btn-secondary" href="#/kazanim-eslestir/${sinav.id}">🧩 Kazanımları eşleştir</a>
       </div>
 
       ${sonuclarHtml}

@@ -61,7 +61,7 @@ async function ogrenciCiz(icerik, id, hafta) {
       ${plan.haftalar.length ? `${haftaSecici(hafta)}<button class="btn" id="yazdirBtn">🖨️ Planı yazdır</button>` : ''}
     </div>
     ${eksikSinav.length ? `<div class="uyari-kutu">⚠️ Kazanımları girilmemiş ${eksikSinav.length} sınav plana katılmadı:
-      ${eksikSinav.map((k) => `<a href="#/sinav/${k.sinav.id}">${kacis(k.sinav.ad)}</a>`).join(', ')}</div>` : ''}
+      ${eksikSinav.map((k) => `<a href="#/kazanim-eslestir/${k.sinav.id}">${kacis(k.sinav.ad)}</a>`).join(', ')}</div>` : ''}
     ${!plan.sinavSayisi ? '<div class="card empty"><h2>Plan için veri yok</h2><p class="muted">Öğrencinin kazanımları girilmiş en az bir sınavı okutulmuş olmalı.</p></div>' : `
     ${plan.haftalar.length ? `
       ${plan.eksikler.length ? `<div class="card"><h2>Eksikleri (${plan.eksikler.length})</h2>
